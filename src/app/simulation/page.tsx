@@ -16,7 +16,6 @@ import {
   ShieldCheck, 
   ArrowRight,
   Download,
-  Plus,
   RefreshCw
 } from 'lucide-react';
 
@@ -142,26 +141,26 @@ export default function SimulationPage() {
             </div>
             
             <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0B2447]">
-              No Simulation Projects Uploaded Yet
+              Simulation Environments Coming Soon
             </h2>
             
             <p className="text-sm text-[#0B2447]/75 leading-relaxed max-w-lg mx-auto">
-              You haven&apos;t added any simulation environments or launch commands yet. Use the Admin Portal to upload your real Gazebo worlds, URDF models, and ROS 2 launch commands.
+              Our autonomous simulation packages, digital twin worlds, and ROS 2 virtual testbenches are currently being curated. Explore our available hardware packages and 3D models in the meantime.
             </p>
 
             <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
               <Link
-                href="/admin/upload?type=simulation"
+                href="/projects"
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#0B2447] hover:bg-[#19376D] text-[#B6FFFA] font-bold text-xs sm:text-sm shadow-md transition-all active:scale-95"
               >
-                <Plus className="w-4 h-4 text-[#687EFF]" />
-                <span>Upload Simulation in Admin</span>
+                <span>Browse All Projects</span>
+                <ArrowRight className="w-4 h-4 text-[#687EFF]" />
               </Link>
               <Link
-                href="/projects"
+                href="/3d-models"
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-white hover:bg-[#EAF8FF] border border-[#687EFF]/30 text-[#0B2447] font-semibold text-xs sm:text-sm shadow-xs transition-all active:scale-95"
               >
-                <span>Browse All Projects</span>
+                <span>Explore 3D Models</span>
               </Link>
             </div>
           </div>
