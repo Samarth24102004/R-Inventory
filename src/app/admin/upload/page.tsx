@@ -40,17 +40,12 @@ export default function AdminUploadPage() {
   const [simAuthor, setSimAuthor] = useState('samarthkatageri2004');
   const [simDescription, setSimDescription] = useState('');
   const [simHeroImageFile, setSimHeroImageFile] = useState<File | null>(null);
-  const [simSupplies, setSimSupplies] = useState<string[]>([
-    'Autodesk Fusion 360 (Design & Assembly)',
-    'Computer/Laptop capable of running CAD software',
-    '3D Printer for printing STL files',
-    'PLA / PETG filament'
-  ]);
+  const [simSupplies, setSimSupplies] = useState<string[]>(['']);
   const [simSteps, setSimSteps] = useState<AdminSimStep[]>([
     {
       id: 'step-1',
       step_number: 1,
-      title: 'Design Overview',
+      title: '',
       description: '',
       imageFiles: [],
       modelFile: null,
@@ -719,11 +714,12 @@ export default function AdminUploadPage() {
       setSimTitle('');
       setSimDescription('');
       setSimHeroImageFile(null);
+      setSimSupplies(['']);
       setSimSteps([
         {
           id: 'step-1',
           step_number: 1,
-          title: 'Design Overview',
+          title: '',
           description: '',
           imageFiles: [],
           modelFile: null,

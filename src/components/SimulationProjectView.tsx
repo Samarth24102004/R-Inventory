@@ -60,7 +60,7 @@ interface SimulationProjectViewProps {
 }
 
 export default function SimulationProjectView({ project, allProjects = [] }: SimulationProjectViewProps) {
-  const [likes, setLikes] = useState(project.likes_count || 1);
+  const [likes, setLikes] = useState(project.likes_count || 0);
   const [hasLiked, setHasLiked] = useState(false);
   const [hasFavorited, setHasFavorited] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -89,7 +89,7 @@ export default function SimulationProjectView({ project, allProjects = [] }: Sim
         day: 'numeric',
         year: 'numeric'
       })
-    : 'January 22nd, 2026';
+    : '';
 
   return (
     <div className="min-h-screen bg-white text-gray-900 selection:bg-blue-100 selection:text-blue-900 pb-24 font-sans">
@@ -150,7 +150,7 @@ export default function SimulationProjectView({ project, allProjects = [] }: Sim
               <span>•</span>
               <span className="flex items-center gap-1">
                 <Eye className="w-3.5 h-3.5 text-gray-400" />
-                {project.views_count ? project.views_count.toLocaleString() : '2,624'}
+                {project.views_count ? project.views_count.toLocaleString() : '0'}
               </span>
               <span>•</span>
               <button 
@@ -162,9 +162,11 @@ export default function SimulationProjectView({ project, allProjects = [] }: Sim
               </button>
             </div>
 
-            <span className="text-xs text-gray-400">
-              Published on {formattedDate}
-            </span>
+            {formattedDate && (
+              <span className="text-xs text-gray-400">
+                Published on {formattedDate}
+              </span>
+            )}
           </div>
 
           {/* Action Buttons Toolbar */}
