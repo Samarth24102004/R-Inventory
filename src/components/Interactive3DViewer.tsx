@@ -1,0 +1,418 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { 
+  RotateCcw, 
+  Maximize2, 
+  Minimize2, 
+  Grid, 
+  Layers, 
+  Download, 
+  Loader2, 
+  Box, 
+  AlertCircle 
+} from 'lucide-react';
+
+interface Interactive3DViewerProps {
+  modelUrl: string;
+  modelName?: string;
+  fileFormat?: 'stl' | 'glb' | 'gltf';
+  className?: string;
+  defaultColor?: string;
+}
+
+export default function Interactive3DViewer({
+  modelUrl,
+  modelName = 'model.stl',
+  fileFormat,
+  className = '',
+  defaultColor = '#3b82f6'
+}: Interactive3DViewerProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  
+  const [loading, setLoading] = useState(true);
+  const [loadProgress, setLoadProgress] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isWireframe, setIsWireframe] = useState(false);
+  const [showGrid, setShowGrid] = useState(true);
+  const [dimensions, setDimensions] = useState<{ x: number; y: number; z: number } | null>(null);
+
+  // References for Three.js instances to allow toggle interactions
+  const sceneRef = useRef<THREE.Scene | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const controlsRef = useRef<OrbitControls | null>(null);
+  const gridHelperRef = useRef<THREE.GridHelper | null>(null);
+  const meshGroupRef = useRef<THREE.Group | null>(null);
+  const initialCamPosRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 5));
+  const initialTargetRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
+
+  useEffect(() => {
+    if (!canvasRef.current || !containerRef.current || !modelUrl) return;
+
+    let isMounted = true;
+    setLoading(true);
+    setError(null);
+    setLoadProgress(0);
+
+    const container = containerRef.current;
+    const canvas = canvasRef.current;
+    const width = container.clientWidth || 600;
+    const height = container.clientHeight || 400;
+
+    // 1. Scene setup
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#f3f4f6');
+    sceneRef.current = scene;
+
+    // 2. Camera setup
+    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+    cameraRef.current = camera;
+
+    // 3. Renderer setup
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(width, height);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    } catch (e: any) {
+      setError(`WebGL initialization failed: ${e?.message || 'Unsupported graphics device'}`);
+      setLoading(false);
+      return;
+    }
+
+    // 4. OrbitControls
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.maxDistance = 500;
+    controls.minDistance = 0.5;
+    controlsRef.current = controls;
+
+    // 5. Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
+    scene.add(ambientLight);
+
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.2);
+    dirLight1.position.set(5, 10, 7);
+    dirLight1.castShadow = true;
+    scene.add(dirLight1);
+
+    const dirLight2 = new THREE.DirectionalLight(0xffffff, 0.6);
+    dirLight2.position.set(-5, -5, -5);
+    scene.add(dirLight2);
+
+    // 6. Grid Helper
+    const grid = new THREE.GridHelper(100, 50, 0x9ca3af, 0xd1d5db);
+    grid.position.y = 0;
+    scene.add(grid);
+    gridHelperRef.current = grid;
+
+    // Group for holding the model
+    const meshGroup = new THREE.Group();
+    scene.add(meshGroup);
+    meshGroupRef.current = meshGroup;
+
+    // Determine format
+    const detectedFormat = fileFormat || (
+      modelUrl.toLowerCase().endsWith('.glb') ? 'glb' :
+      modelUrl.toLowerCase().endsWith('.gltf') ? 'gltf' : 'stl'
+    );
+
+    // Helper to center and frame any loaded 3D object
+    const frameObject = (object: THREE.Object3D) => {
+      const box = new THREE.Box3().setFromObject(object);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const center = new THREE.Vector3();
+      box.getCenter(center);
+
+      setDimensions({
+        x: Math.round(size.x * 10) / 10,
+        y: Math.round(size.y * 10) / 10,
+        z: Math.round(size.z * 10) / 10
+      });
+
+      // Reposition object so its bottom rests on y = 0
+      object.position.x = -center.x;
+      object.position.y = -box.min.y;
+      object.position.z = -center.z;
+
+      // Adjust grid size to match model
+      const maxDim = Math.max(size.x, size.y, size.z, 10);
+      grid.scale.set(maxDim / 20, 1, maxDim / 20);
+
+      // Adjust camera distance
+      const distance = maxDim * 2.2;
+      camera.position.set(distance * 0.8, distance * 0.9, distance * 1.1);
+      camera.lookAt(0, size.y / 2, 0);
+      controls.target.set(0, size.y / 2, 0);
+
+      initialCamPosRef.current = camera.position.clone();
+      initialTargetRef.current = controls.target.clone();
+      controls.update();
+    };
+
+    // Load Model
+    if (detectedFormat === 'stl') {
+      const loader = new STLLoader();
+      loader.load(
+        modelUrl,
+        (geometry) => {
+          if (!isMounted) return;
+          geometry.computeVertexNormals();
+
+          const material = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(defaultColor),
+            metalness: 0.2,
+            roughness: 0.4,
+            wireframe: false
+          });
+
+          const mesh = new THREE.Mesh(geometry, material);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          meshGroup.add(mesh);
+
+          frameObject(meshGroup);
+          setLoading(false);
+        },
+        (xhr) => {
+          if (xhr.lengthComputable && isMounted) {
+            setLoadProgress(Math.round((xhr.loaded / xhr.total) * 100));
+          }
+        },
+        (err) => {
+          if (!isMounted) return;
+          console.error('Error loading STL:', err);
+          setError('Failed to load 3D STL file. Please check file URL or format.');
+          setLoading(false);
+        }
+      );
+    } else {
+      // GLB / GLTF
+      const loader = new GLTFLoader();
+      loader.load(
+        modelUrl,
+        (gltf) => {
+          if (!isMounted) return;
+          meshGroup.add(gltf.scene);
+          frameObject(meshGroup);
+          setLoading(false);
+        },
+        (xhr) => {
+          if (xhr.lengthComputable && isMounted) {
+            setLoadProgress(Math.round((xhr.loaded / xhr.total) * 100));
+          }
+        },
+        (err) => {
+          if (!isMounted) return;
+          console.error('Error loading GLTF/GLB:', err);
+          setError('Failed to load 3D GLTF/GLB model.');
+          setLoading(false);
+        }
+      );
+    }
+
+    // Render loop
+    let animationFrameId: number;
+    const animate = () => {
+      animationFrameId = requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    // Resize handler
+    const handleResize = () => {
+      if (!container || !renderer || !camera) return;
+      const newWidth = container.clientWidth;
+      const newHeight = container.clientHeight;
+      camera.aspect = newWidth / newHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(newWidth, newHeight);
+    };
+
+    const resizeObserver = new ResizeObserver(handleResize);
+    resizeObserver.observe(container);
+
+    return () => {
+      isMounted = false;
+      cancelAnimationFrame(animationFrameId);
+      resizeObserver.disconnect();
+      renderer.dispose();
+      meshGroup.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) {
+          const mesh = child as THREE.Mesh;
+          mesh.geometry?.dispose();
+          if (Array.isArray(mesh.material)) {
+            mesh.material.forEach((m) => m.dispose());
+          } else {
+            mesh.material?.dispose();
+          }
+        }
+      });
+    };
+  }, [modelUrl, fileFormat, defaultColor]);
+
+  // Toggle wireframe
+  const toggleWireframe = () => {
+    const nextState = !isWireframe;
+    setIsWireframe(nextState);
+    if (meshGroupRef.current) {
+      meshGroupRef.current.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) {
+          const m = (child as THREE.Mesh).material as THREE.MeshStandardMaterial;
+          if (m) m.wireframe = nextState;
+        }
+      });
+    }
+  };
+
+  // Toggle grid
+  const toggleGrid = () => {
+    const nextState = !showGrid;
+    setShowGrid(nextState);
+    if (gridHelperRef.current) {
+      gridHelperRef.current.visible = nextState;
+    }
+  };
+
+  // Reset Camera
+  const resetCamera = () => {
+    if (cameraRef.current && controlsRef.current) {
+      cameraRef.current.position.copy(initialCamPosRef.current);
+      controlsRef.current.target.copy(initialTargetRef.current);
+      controlsRef.current.update();
+    }
+  };
+
+  // Toggle Fullscreen
+  const toggleFullscreen = () => {
+    if (!containerRef.current) return;
+    if (!document.fullscreenElement) {
+      containerRef.current.requestFullscreen().then(() => setIsFullscreen(true)).catch(console.error);
+    } else {
+      document.exitFullscreen().then(() => setIsFullscreen(false)).catch(console.error);
+    }
+  };
+
+  return (
+    <div 
+      ref={containerRef}
+      className={`relative w-full rounded-2xl overflow-hidden bg-[#e5e7eb] border border-gray-300 shadow-sm flex flex-col ${
+        isFullscreen ? 'fixed inset-0 z-50 rounded-none h-screen w-screen' : 'h-[440px] sm:h-[500px]'
+      } ${className}`}
+    >
+      {/* Top Bar: Model Name & Dimensions */}
+      <div className="absolute top-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
+        <div className="flex items-center gap-2 bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-lg shadow-sm border border-gray-200 pointer-events-auto">
+          <Box className="w-4 h-4 text-blue-600" />
+          <span className="text-xs font-semibold text-gray-800 truncate max-w-[200px] sm:max-w-xs">
+            {modelName}
+          </span>
+          {dimensions && (
+            <span className="hidden sm:inline-block text-[10px] text-gray-500 font-mono pl-1 border-l border-gray-200">
+              {dimensions.x} × {dimensions.y} × {dimensions.z} mm
+            </span>
+          )}
+        </div>
+
+        {/* Download Button */}
+        {modelUrl && (
+          <a
+            href={modelUrl}
+            download={modelName}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-white/90 hover:bg-white text-gray-700 hover:text-black rounded-lg text-xs font-medium border border-gray-200 shadow-sm pointer-events-auto transition-all active:scale-95"
+            title="Download 3D File"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Download</span>
+          </a>
+        )}
+      </div>
+
+      {/* 3D Canvas */}
+      <canvas ref={canvasRef} className="w-full h-full cursor-grab active:cursor-grabbing block" />
+
+      {/* Loading Overlay */}
+      {loading && (
+        <div className="absolute inset-0 bg-gray-100/80 backdrop-blur-xs flex flex-col items-center justify-center gap-3 z-10">
+          <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+          <div className="text-center">
+            <p className="text-xs font-semibold text-gray-700">Loading 3D Model...</p>
+            {loadProgress > 0 && (
+              <p className="text-[11px] font-mono text-gray-500">{loadProgress}%</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Error Overlay */}
+      {error && (
+        <div className="absolute inset-0 bg-red-50/90 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center gap-2 z-10">
+          <AlertCircle className="w-8 h-8 text-red-500" />
+          <p className="text-sm font-semibold text-red-700">{error}</p>
+          <p className="text-xs text-red-500">Ensure the file exists and is a valid .STL, .GLB, or .GLTF 3D model.</p>
+        </div>
+      )}
+
+      {/* Bottom Floating Control Bar (Instructables / Fusion 360 Style) */}
+      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 bg-[#1f2937]/90 backdrop-blur-md px-3 py-1.5 rounded-full shadow-lg border border-gray-700/50">
+        {/* Reset Camera */}
+        <button
+          onClick={resetCamera}
+          className="p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-full transition-colors cursor-pointer"
+          title="Reset Camera View"
+        >
+          <RotateCcw className="w-4 h-4" />
+        </button>
+
+        {/* Wireframe Toggle */}
+        <button
+          onClick={toggleWireframe}
+          className={`p-2 rounded-full transition-colors cursor-pointer ${
+            isWireframe ? 'text-blue-400 bg-white/15' : 'text-gray-300 hover:text-white hover:bg-white/10'
+          }`}
+          title="Toggle Wireframe"
+        >
+          <Layers className="w-4 h-4" />
+        </button>
+
+        {/* Grid Toggle */}
+        <button
+          onClick={toggleGrid}
+          className={`p-2 rounded-full transition-colors cursor-pointer ${
+            showGrid ? 'text-blue-400 bg-white/15' : 'text-gray-300 hover:text-white hover:bg-white/10'
+          }`}
+          title="Toggle Floor Grid"
+        >
+          <Grid className="w-4 h-4" />
+        </button>
+
+        {/* Fullscreen Toggle */}
+        <button
+          onClick={toggleFullscreen}
+          className="p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-full transition-colors cursor-pointer"
+          title={isFullscreen ? 'Exit Fullscreen' : 'View Fullscreen'}
+        >
+          {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+        </button>
+      </div>
+    </div>
+  );
+}

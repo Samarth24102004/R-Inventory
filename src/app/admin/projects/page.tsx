@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Settings, Edit2, Trash2, Plus, X, Upload, CheckCircle2, Box, CircuitBoard, ImageIcon, FileBox, Video, Cpu, Code2, Film, BarChart3, Lightbulb, BookOpen, Terminal, Play } from 'lucide-react';
+import { Settings, Edit2, Trash2, Plus, X, Upload, CheckCircle2, Box, CircuitBoard, ImageIcon, FileBox, Video, Cpu, Code2, Film, BarChart3, Lightbulb, BookOpen, Terminal, Play, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import AdminHeaderLayout from '@/components/AdminHeaderLayout';
@@ -1119,10 +1119,10 @@ export default function AdminProjectsPage() {
                 <table className="w-full text-left">
                   <thead className="bg-white/5 border-b border-white/10">
                     <tr>
-                      <th className="px-6 py-4 text-xs font-medium tracking-wider text-gray-400 uppercase">Simulation</th>
-                      <th className="px-6 py-4 text-xs font-medium tracking-wider text-gray-400 uppercase">Simulator / Distro</th>
-                      <th className="px-6 py-4 text-xs font-medium tracking-wider text-gray-400 uppercase">Launch Command</th>
-                      <th className="px-6 py-4 text-xs font-medium tracking-wider text-gray-400 uppercase">Price</th>
+                      <th className="px-6 py-4 text-xs font-medium tracking-wider text-gray-400 uppercase">Simulation & CAD Guide</th>
+                      <th className="px-6 py-4 text-xs font-medium tracking-wider text-gray-400 uppercase">Category & Author</th>
+                      <th className="px-6 py-4 text-xs font-medium tracking-wider text-gray-400 uppercase">Steps & 3D Assets</th>
+                      <th className="px-6 py-4 text-xs font-medium tracking-wider text-gray-400 uppercase">Created Date</th>
                       <th className="px-6 py-4 text-xs font-medium tracking-wider text-gray-400 uppercase text-right">Actions</th>
                     </tr>
                   </thead>
@@ -1132,43 +1132,38 @@ export default function AdminProjectsPage() {
                         <td className="px-6 py-4">
                           <div className="font-medium text-white flex items-center gap-2">
                             {sim.title}
-                            {sim.tag && (
-                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                                {sim.tag}
-                              </span>
-                            )}
                           </div>
                           <div className="text-xs text-gray-500 truncate max-w-sm mt-0.5">{sim.description}</div>
                         </td>
                         <td className="px-6 py-4">
-                          <div className="text-xs font-semibold text-white">{sim.simulator}</div>
-                          <div className="text-[11px] text-gray-400 font-mono">{sim.ros_distro}</div>
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-mono font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                            {sim.category || '3D Design'}
+                          </span>
+                          <div className="text-[11px] text-gray-400 mt-0.5">By {sim.author || 'Admin'}</div>
                         </td>
                         <td className="px-6 py-4">
-                          <code className="text-[11px] font-mono bg-black/60 px-2 py-1 rounded text-green-400 border border-white/10 max-w-xs block truncate">
-                            {sim.launch_command || 'ros2 launch ...'}
-                          </code>
+                          <div className="text-xs font-semibold text-white">
+                            {sim.steps?.length || 0} Sequenced Steps
+                          </div>
+                          {sim.steps?.some((s: any) => s.model_url) && (
+                            <span className="inline-block text-[10px] text-emerald-400 font-mono mt-0.5">
+                              ✓ 3D Model Attached
+                            </span>
+                          )}
                         </td>
-                        <td className="px-6 py-4 text-sm font-semibold text-white">
-                          {Number(sim.price) === 0 ? 'Free' : `₹${sim.price}`}
+                        <td className="px-6 py-4 text-xs text-gray-400">
+                          {new Date(sim.created_at).toLocaleDateString()}
                         </td>
                         <td className="px-6 py-4 text-right">
                           <div className="flex items-center justify-end space-x-2">
                             <Link
-                              href={`/simulation?id=${sim.id}`}
+                              href={`/simulation/${sim.slug}`}
                               target="_blank"
                               className="p-2 text-gray-400 hover:text-white hover:bg-white/10 rounded transition-colors"
-                              title="Preview in Simulation Workbench"
+                              title="View Project Guide & 3D Viewer"
                             >
-                              <Play className="w-4 h-4 text-blue-400" />
+                              <ExternalLink className="w-4 h-4 text-blue-400" />
                             </Link>
-                            <button 
-                              onClick={() => openEditSimulationModal(sim)}
-                              className="p-2 text-gray-400 hover:text-white hover:bg-white/10 rounded transition-colors"
-                              title="Edit Simulation"
-                            >
-                              <Edit2 className="w-4 h-4" />
-                            </button>
                             <button 
                               onClick={() => handleDeleteSimulation(sim.id)}
                               className="p-2 text-gray-400 hover:text-red-400 hover:bg-red-400/10 rounded transition-colors"

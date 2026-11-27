@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Upload, Plus, CircuitBoard, Lightbulb, Mail, CheckCircle2, Box, Image as ImageIcon, FileBox, Loader2, Video, Cpu, Code2, Film, BarChart3, Trash2, ExternalLink, BookOpen, Terminal, Play } from 'lucide-react';
+import { Upload, Plus, CircuitBoard, Lightbulb, Mail, CheckCircle2, Box, Image as ImageIcon, FileBox, Loader2, Video, Cpu, Code2, Film, BarChart3, Trash2, ExternalLink, BookOpen, Terminal, Play, ArrowUp, ArrowDown } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { formatProjectDescription } from '@/lib/data';
 import AdminHeaderLayout from '@/components/AdminHeaderLayout';
@@ -18,32 +18,126 @@ export default function AdminUploadPage() {
     else if (typeParam === 'manual') setUploadType('manual');
   }, [searchParams]);
 
-  // Simulation Specific States
-  const [simTitle, setSimTitle] = useState('');
-  const [simCategory, setSimCategory] = useState('Gazebo & Gz Sim');
-  const [simSimulator, setSimSimulator] = useState('Gazebo Fortress');
-  const [simRosDistro, setSimRosDistro] = useState('ROS 2 Jazzy');
-  const [simTag, setSimTag] = useState('');
-  const [simLaunchCommand, setSimLaunchCommand] = useState('');
-  const [simDescription, setSimDescription] = useState('');
-  const [simLongDescription, setSimLongDescription] = useState('');
-  const [simSensorsInput, setSimSensorsInput] = useState('');
-  const [simFeaturesInput, setSimFeaturesInput] = useState('');
-  const [simPrice, setSimPrice] = useState('0');
-  const [simVideoUrl, setSimVideoUrl] = useState('');
-  const [simVideoFile, setSimVideoFile] = useState<File | null>(null);
-  const [simPreviewImageFile, setSimPreviewImageFile] = useState<File | null>(null);
-  const [simCodeFile, setSimCodeFile] = useState<File | null>(null);
-  const [simProjectId, setSimProjectId] = useState<string>('');
-  const [availableProjects, setAvailableProjects] = useState<{ id: string; title: string; slug: string }[]>([]);
+  // Simulation / Interactive 3D Guide Specific States
+  interface SimStepNote {
+    label: string;
+    value: string;
+  }
 
-  useEffect(() => {
-    const fetchAvailableProjects = async () => {
-      const { data } = await supabase.from('projects').select('id, title, slug').order('created_at', { ascending: false });
-      if (data) setAvailableProjects(data);
-    };
-    fetchAvailableProjects();
-  }, []);
+  interface AdminSimStep {
+    id: string;
+    step_number: number;
+    title: string;
+    description: string;
+    imageFiles: File[];
+    modelFile: File | null;
+    modelFormat: 'stl' | 'glb' | 'gltf';
+    notes: SimStepNote[];
+  }
+
+  const [simTitle, setSimTitle] = useState('');
+  const [simCategory, setSimCategory] = useState('3D Design');
+  const [simAuthor, setSimAuthor] = useState('samarthkatageri2004');
+  const [simDescription, setSimDescription] = useState('');
+  const [simHeroImageFile, setSimHeroImageFile] = useState<File | null>(null);
+  const [simSupplies, setSimSupplies] = useState<string[]>([
+    'Autodesk Fusion 360 (Design & Assembly)',
+    'Computer/Laptop capable of running CAD software',
+    '3D Printer for printing STL files',
+    'PLA / PETG filament'
+  ]);
+  const [simSteps, setSimSteps] = useState<AdminSimStep[]>([
+    {
+      id: 'step-1',
+      step_number: 1,
+      title: 'Design Overview',
+      description: '',
+      imageFiles: [],
+      modelFile: null,
+      modelFormat: 'stl',
+      notes: []
+    }
+  ]);
+
+  const addSupplyItem = () => {
+    setSimSupplies(prev => [...prev, '']);
+  };
+
+  const updateSupplyItem = (index: number, val: string) => {
+    setSimSupplies(prev => {
+      const copy = [...prev];
+      copy[index] = val;
+      return copy;
+    });
+  };
+
+  const removeSupplyItem = (index: number) => {
+    setSimSupplies(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const addSimStep = () => {
+    setSimSteps(prev => [
+      ...prev,
+      {
+        id: Date.now().toString(),
+        step_number: prev.length + 1,
+        title: `Step ${prev.length + 1}`,
+        description: '',
+        imageFiles: [],
+        modelFile: null,
+        modelFormat: 'stl',
+        notes: []
+      }
+    ]);
+  };
+
+  const removeSimStep = (id: string) => {
+    if (simSteps.length <= 1) return;
+    setSimSteps(prev => prev.filter(s => s.id !== id).map((s, idx) => ({ ...s, step_number: idx + 1 })));
+  };
+
+  const moveSimStep = (index: number, direction: 'up' | 'down') => {
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= simSteps.length) return;
+    const updated = [...simSteps];
+    const temp = updated[index];
+    updated[index] = updated[targetIndex];
+    updated[targetIndex] = temp;
+    setSimSteps(updated.map((s, idx) => ({ ...s, step_number: idx + 1 })));
+  };
+
+  const updateSimStep = (id: string, field: keyof AdminSimStep, val: any) => {
+    setSimSteps(prev => prev.map(s => s.id === id ? { ...s, [field]: val } : s));
+  };
+
+  const addSimStepNote = (stepId: string) => {
+    setSimSteps(prev => prev.map(s => {
+      if (s.id !== stepId) return s;
+      return {
+        ...s,
+        notes: [...s.notes, { label: '', value: '' }]
+      };
+    }));
+  };
+
+  const updateSimStepNote = (stepId: string, noteIndex: number, field: 'label' | 'value', val: string) => {
+    setSimSteps(prev => prev.map(s => {
+      if (s.id !== stepId) return s;
+      const updatedNotes = [...s.notes];
+      updatedNotes[noteIndex] = { ...updatedNotes[noteIndex], [field]: val };
+      return { ...s, notes: updatedNotes };
+    }));
+  };
+
+  const removeSimStepNote = (stepId: string, noteIndex: number) => {
+    setSimSteps(prev => prev.map(s => {
+      if (s.id !== stepId) return s;
+      return {
+        ...s,
+        notes: s.notes.filter((_, idx) => idx !== noteIndex)
+      };
+    }));
+  };
 
   // Shared States
   const [title, setTitle] = useState('');
@@ -518,75 +612,102 @@ export default function AdminUploadPage() {
 
   const handleSimulationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!simTitle.trim() || !simLaunchCommand.trim()) {
-      return alert("Please provide at least a simulation title and primary ROS 2 launch command.");
+    if (!simTitle.trim()) {
+      return alert("Please enter the simulation project title.");
+    }
+    if (!simDescription.trim()) {
+      return alert("Please enter a project overview / description.");
     }
 
     setIsSubmitting(true);
     try {
-      const slug = simTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '') + '-' + Math.random().toString(36).substring(2, 7);
+      const slug = simTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
 
-      let finalVideoUrl = simVideoUrl.trim() || null;
-      if (simVideoFile) {
-        const fileExt = simVideoFile.name.split('.').pop();
-        const fileName = `sim_video_${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
-        const { error: videoUploadErr } = await supabase.storage.from('project_videos').upload(fileName, simVideoFile);
-        if (!videoUploadErr) {
-          const { data: urlData } = supabase.storage.from('project_videos').getPublicUrl(fileName);
-          finalVideoUrl = urlData.publicUrl;
-        }
-      }
-
-      let finalPreviewImageUrl: string | null = null;
-      if (simPreviewImageFile) {
-        const fileExt = simPreviewImageFile.name.split('.').pop();
-        const fileName = `sim_preview_${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
-        const { error: imgErr } = await supabase.storage.from('project_previews').upload(fileName, simPreviewImageFile);
-        if (!imgErr) {
+      // 1. Upload Hero Image if provided
+      let finalHeroImageUrl = '';
+      if (simHeroImageFile) {
+        const fileExt = simHeroImageFile.name.split('.').pop() || 'png';
+        const fileName = `sim_hero_${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
+        const { error: heroErr } = await supabase.storage.from('project_previews').upload(fileName, simHeroImageFile);
+        if (!heroErr) {
           const { data: urlData } = supabase.storage.from('project_previews').getPublicUrl(fileName);
-          finalPreviewImageUrl = urlData.publicUrl;
+          finalHeroImageUrl = urlData.publicUrl;
+        } else {
+          // Fallback to model_images
+          const { error: fallbackErr } = await supabase.storage.from('model_images').upload(fileName, simHeroImageFile);
+          if (!fallbackErr) {
+            const { data: urlData } = supabase.storage.from('model_images').getPublicUrl(fileName);
+            finalHeroImageUrl = urlData.publicUrl;
+          }
         }
       }
 
-      let finalCodeUrl: string | null = null;
-      if (simCodeFile) {
-        const fileExt = simCodeFile.name.split('.').pop();
-        const fileName = `sim_code_${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
-        const { error: codeErr } = await supabase.storage.from('project_code').upload(fileName, simCodeFile);
-        if (!codeErr) {
-          const { data: urlData } = supabase.storage.from('project_code').getPublicUrl(fileName);
-          finalCodeUrl = urlData.publicUrl;
+      // 2. Process and upload Step assets
+      const processedSteps = [];
+      for (let i = 0; i < simSteps.length; i++) {
+        const step = simSteps[i];
+        const stepImageUrls: string[] = [];
+
+        // Upload step images
+        for (const img of step.imageFiles) {
+          const fileExt = img.name.split('.').pop() || 'png';
+          const fileName = `sim_step_${i + 1}_${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
+          const { error: imgErr } = await supabase.storage.from('project_previews').upload(fileName, img);
+          if (!imgErr) {
+            const { data: urlData } = supabase.storage.from('project_previews').getPublicUrl(fileName);
+            stepImageUrls.push(urlData.publicUrl);
+          } else {
+            const { error: fbErr } = await supabase.storage.from('model_images').upload(fileName, img);
+            if (!fbErr) {
+              const { data: urlData } = supabase.storage.from('model_images').getPublicUrl(fileName);
+              stepImageUrls.push(urlData.publicUrl);
+            }
+          }
         }
+
+        // Upload 3D model if attached (.stl, .glb, .gltf)
+        let stepModelUrl: string | null = null;
+        if (step.modelFile) {
+          const fileName = `sim_model_${Date.now()}_${step.modelFile.name.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
+          const { error: modelErr } = await supabase.storage.from('project_code').upload(fileName, step.modelFile);
+          if (!modelErr) {
+            const { data: urlData } = supabase.storage.from('project_code').getPublicUrl(fileName);
+            stepModelUrl = urlData.publicUrl;
+          } else {
+            const { error: fallbackErr } = await supabase.storage.from('project_previews').upload(fileName, step.modelFile);
+            if (!fallbackErr) {
+              const { data: urlData } = supabase.storage.from('project_previews').getPublicUrl(fileName);
+              stepModelUrl = urlData.publicUrl;
+            }
+          }
+        }
+
+        processedSteps.push({
+          id: step.id || `step-${i + 1}`,
+          step_number: i + 1,
+          title: step.title.trim() || `Step ${i + 1}`,
+          description: step.description.trim(),
+          images: stepImageUrls,
+          model_url: stepModelUrl,
+          model_name: step.modelFile ? step.modelFile.name : null,
+          model_format: step.modelFormat || 'stl',
+          notes: step.notes.filter(n => n.label.trim() && n.value.trim())
+        });
       }
-
-      const sensorsArray = simSensorsInput
-        .split(',')
-        .map(s => s.trim())
-        .filter(s => s.length > 0);
-
-      const featuresArray = simFeaturesInput
-        .split(',')
-        .map(f => f.trim())
-        .filter(f => f.length > 0);
 
       const { error } = await supabase.from('simulations').insert([
         {
           title: simTitle.trim(),
           slug: slug,
           category: simCategory,
-          tag: simTag.trim() || `${simSimulator} • ${simRosDistro}`,
-          simulator: simSimulator,
-          ros_distro: simRosDistro,
-          launch_command: simLaunchCommand.trim(),
+          author: simAuthor.trim() || 'samarthkatageri2004',
           description: simDescription.trim(),
-          long_description: simLongDescription.trim() || simDescription.trim(),
-          sensors: sensorsArray,
-          features: featuresArray,
-          video_url: finalVideoUrl,
-          preview_image_url: finalPreviewImageUrl,
-          code_file_url: finalCodeUrl,
-          price: parseFloat(simPrice) || 0,
-          project_id: simProjectId ? simProjectId : null
+          hero_image: finalHeroImageUrl,
+          supplies: simSupplies.filter(s => s.trim().length > 0),
+          steps: processedSteps,
+          views_count: 0,
+          likes_count: 0,
+          status: 'published'
         }
       ]);
 
@@ -594,20 +715,22 @@ export default function AdminUploadPage() {
         throw new Error(error.message);
       }
 
-      alert("Success! Simulation project uploaded to RoS Inventory.");
+      alert("Success! Simulation & 3D Project Guide published.");
       setSimTitle('');
-      setSimLaunchCommand('');
       setSimDescription('');
-      setSimLongDescription('');
-      setSimTag('');
-      setSimSensorsInput('');
-      setSimFeaturesInput('');
-      setSimPrice('0');
-      setSimVideoUrl('');
-      setSimVideoFile(null);
-      setSimPreviewImageFile(null);
-      setSimCodeFile(null);
-      setSimProjectId('');
+      setSimHeroImageFile(null);
+      setSimSteps([
+        {
+          id: 'step-1',
+          step_number: 1,
+          title: 'Design Overview',
+          description: '',
+          imageFiles: [],
+          modelFile: null,
+          modelFormat: 'stl',
+          notes: []
+        }
+      ]);
     } catch (err: any) {
       console.error(err);
       alert(`Upload Failed: ${err.message}`);
@@ -1354,285 +1477,363 @@ export default function AdminUploadPage() {
         )}
 
         {uploadType === 'simulation' && (
-          <form onSubmit={handleSimulationSubmit} className="space-y-8">
-            {/* Row 1: Title, Simulator, ROS Distro */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-gray-400 uppercase">Simulation Title *</label>
-                <input 
-                  type="text" 
-                  required
-                  value={simTitle}
-                  onChange={(e) => setSimTitle(e.target.value)}
-                  className="w-full bg-black/50 border border-white/20 rounded-md px-4 py-3 text-white focus:outline-none focus:border-white"
-                  placeholder="e.g. Gazebo Warehouse AMR Digital Twin"
-                />
+          <form onSubmit={handleSimulationSubmit} className="space-y-10">
+            {/* Header info */}
+            <div className="border-b border-white/10 pb-6 space-y-6">
+              <div>
+                <h3 className="text-lg font-semibold text-white tracking-tight">Project Overview</h3>
+                <p className="text-xs text-gray-400 mt-0.5">Title, author, category, and main CAD showcase render.</p>
               </div>
 
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-gray-400 uppercase">Simulator Platform *</label>
-                <select
-                  value={simSimulator}
-                  onChange={(e) => setSimSimulator(e.target.value)}
-                  className="w-full bg-black/50 border border-white/20 rounded-md px-4 py-3 text-white focus:outline-none focus:border-white"
-                >
-                  <option value="Gazebo Fortress">Gazebo Fortress</option>
-                  <option value="Gazebo Harmonic">Gazebo Harmonic</option>
-                  <option value="Gazebo Classic 11">Gazebo Classic 11</option>
-                  <option value="RViz2">RViz2</option>
-                  <option value="PX4 SITL">PX4 SITL</option>
-                  <option value="Webots">Webots</option>
-                  <option value="Isaac Sim">Isaac Sim</option>
-                  <option value="Custom Simulation">Custom Simulation</option>
-                </select>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="space-y-2 md:col-span-2">
+                  <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Project / Simulation Title *</label>
+                  <input 
+                    type="text" 
+                    required
+                    value={simTitle}
+                    onChange={(e) => setSimTitle(e.target.value)}
+                    className="w-full bg-black/50 border border-white/20 rounded-md px-4 py-3 text-white focus:outline-none focus:border-white text-sm"
+                    placeholder="e.g. 6-DOF Robotic Arm Designed in Fusion 360"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Category</label>
+                  <select
+                    value={simCategory}
+                    onChange={(e) => setSimCategory(e.target.value)}
+                    className="w-full bg-[#0a0a0a] border border-white/20 rounded-md px-4 py-3 text-white focus:outline-none focus:border-white text-sm"
+                  >
+                    <option value="3D Design">3D Design & CAD</option>
+                    <option value="Robotics">Robotics & Simulation</option>
+                    <option value="Automation">Automation & Kinematics</option>
+                    <option value="Gazebo & Digital Twin">Gazebo & Digital Twin</option>
+                    <option value="3D Printing">3D Printing & Fabrication</option>
+                  </select>
+                </div>
               </div>
 
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-gray-400 uppercase">Target ROS Distro *</label>
-                <select
-                  value={simRosDistro}
-                  onChange={(e) => setSimRosDistro(e.target.value)}
-                  className="w-full bg-black/50 border border-white/20 rounded-md px-4 py-3 text-white focus:outline-none focus:border-white"
-                >
-                  <option value="ROS 2 Jazzy">ROS 2 Jazzy</option>
-                  <option value="ROS 2 Humble">ROS 2 Humble</option>
-                  <option value="ROS 2 Iron">ROS 2 Iron</option>
-                  <option value="ROS 2 Rolling">ROS 2 Rolling</option>
-                  <option value="ROS 1 Noetic">ROS 1 Noetic</option>
-                </select>
-              </div>
-            </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Author Name</label>
+                  <input 
+                    type="text" 
+                    value={simAuthor}
+                    onChange={(e) => setSimAuthor(e.target.value)}
+                    className="w-full bg-black/50 border border-white/20 rounded-md px-4 py-3 text-white focus:outline-none focus:border-white text-sm font-mono"
+                    placeholder="e.g. samarthkatageri2004"
+                  />
+                </div>
 
-            {/* Row 2: Category, Tag Badge, Price, Link Project */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-gray-400 uppercase">Category *</label>
-                <select
-                  value={simCategory}
-                  onChange={(e) => setSimCategory(e.target.value)}
-                  className="w-full bg-black/50 border border-white/20 rounded-md px-4 py-3 text-white focus:outline-none focus:border-white"
-                >
-                  <option value="Gazebo & Gz Sim">Gazebo & Gz Sim</option>
-                  <option value="Nav2 & SLAM">Nav2 & SLAM</option>
-                  <option value="Robotic Arms">Robotic Arms</option>
-                  <option value="Drones & UAVs">Drones & UAVs</option>
-                  <option value="General Simulation">General Simulation</option>
-                </select>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-gray-400 uppercase">Display Tag / Badge</label>
-                <input 
-                  type="text" 
-                  value={simTag}
-                  onChange={(e) => setSimTag(e.target.value)}
-                  className="w-full bg-black/50 border border-white/20 rounded-md px-4 py-3 text-white focus:outline-none focus:border-white"
-                  placeholder="e.g. Gazebo • Nav2 (optional)"
-                />
+                {/* Main Hero Showcase Image */}
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Main CAD Showcase Image</label>
+                  <label className="border border-dashed border-white/20 rounded-md p-3 text-center hover:border-white/50 transition-colors cursor-pointer group flex items-center justify-center gap-3">
+                    <input 
+                      type="file" 
+                      className="hidden" 
+                      accept="image/*"
+                      onChange={(e) => {
+                        if (e.target.files && e.target.files[0]) {
+                          setSimHeroImageFile(e.target.files[0]);
+                        }
+                      }}
+                    />
+                    {simHeroImageFile ? (
+                      <div className="text-white flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                        <span className="text-xs truncate max-w-xs">{simHeroImageFile.name}</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 text-gray-400 group-hover:text-white transition-colors">
+                        <ImageIcon className="w-4 h-4" />
+                        <span className="text-xs">Upload Hero CAD Render / Screenshot</span>
+                      </div>
+                    )}
+                  </label>
+                </div>
               </div>
 
+              {/* Introduction / Overview Description */}
               <div className="space-y-2">
-                <label className="text-xs font-medium text-gray-400 uppercase">Access Price (₹)</label>
-                <input 
-                  type="number" 
-                  min="0"
-                  value={simPrice}
-                  onChange={(e) => setSimPrice(e.target.value)}
-                  className="w-full bg-black/50 border border-white/20 rounded-md px-4 py-3 text-white focus:outline-none focus:border-white font-mono"
-                  placeholder="0 for Free"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-gray-400 uppercase">Link To Hardware Project</label>
-                <select
-                  value={simProjectId}
-                  onChange={(e) => setSimProjectId(e.target.value)}
-                  className="w-full bg-black/50 border border-white/20 rounded-md px-4 py-3 text-white focus:outline-none focus:border-white text-xs truncate"
-                >
-                  <option value="">None (Independent Simulation)</option>
-                  {availableProjects.map((p) => (
-                    <option key={p.id} value={p.id}>{p.title}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Launch Command */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-medium text-gray-400 uppercase flex items-center gap-1.5">
-                  <Terminal className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Primary ROS 2 Launch Command *</span>
-                </label>
-                <span className="text-[11px] text-gray-400 font-mono">Visitors can copy this with 1 click</span>
-              </div>
-              <input 
-                type="text" 
-                required
-                value={simLaunchCommand}
-                onChange={(e) => setSimLaunchCommand(e.target.value)}
-                className="w-full bg-black/70 border border-emerald-500/40 focus:border-emerald-400 rounded-md px-4 py-3 text-emerald-300 font-mono text-xs sm:text-sm focus:outline-none"
-                placeholder="e.g. ros2 launch my_robot_bringup gazebo.launch.py headless:=false"
-              />
-            </div>
-
-            {/* Overview & Detailed Long Description */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-gray-400 uppercase">Short Overview Description *</label>
+                <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Introduction & Overview Text *</label>
                 <textarea 
                   rows={4} 
                   required
                   value={simDescription}
                   onChange={(e) => setSimDescription(e.target.value)}
-                  className="w-full bg-black/50 border border-white/20 rounded-md p-4 text-white focus:outline-none focus:border-white text-sm"
-                  placeholder="Summary of the simulated robot, world layout, and simulation purpose..."
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-gray-400 uppercase">Detailed Architecture & Docs</label>
-                <textarea 
-                  rows={4} 
-                  value={simLongDescription}
-                  onChange={(e) => setSimLongDescription(e.target.value)}
-                  className="w-full bg-black/50 border border-white/20 rounded-md p-4 text-white focus:outline-none focus:border-white text-sm"
-                  placeholder="In-depth details: controller plugins, coordinate frames (TF tree), topics, parameters..."
+                  className="w-full bg-black/50 border border-white/20 rounded-md p-4 text-white focus:outline-none focus:border-white text-sm leading-relaxed"
+                  placeholder="This project shows the complete design of a 6-DOF robotic arm created in Fusion 360. The arm is designed to be modular, easy to assemble, and suitable for 3D printing..."
                 />
               </div>
             </div>
 
-            {/* Sensors and Features (Comma-separated) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-gray-400 uppercase">Simulated Sensors & Telemetry (Comma-Separated)</label>
-                <input 
-                  type="text" 
-                  value={simSensorsInput}
-                  onChange={(e) => setSimSensorsInput(e.target.value)}
-                  className="w-full bg-black/50 border border-white/20 rounded-md px-4 py-3 text-white focus:outline-none focus:border-white text-xs"
-                  placeholder="e.g. 2D RPLidar, Differential Encoders, 9-DOF IMU, Depth Camera"
-                />
+            {/* Supplies / Prerequisites Section */}
+            <div className="border-b border-white/10 pb-8 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-lg font-semibold text-white tracking-tight">Supplies & Prerequisites</h3>
+                  <p className="text-xs text-gray-400 mt-0.5">Software, hardware, tools, and filament needed for this project.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={addSupplyItem}
+                  className="px-3.5 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-md text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Supply</span>
+                </button>
               </div>
 
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-gray-400 uppercase">Key Capabilities & Features (Comma-Separated)</label>
-                <input 
-                  type="text" 
-                  value={simFeaturesInput}
-                  onChange={(e) => setSimFeaturesInput(e.target.value)}
-                  className="w-full bg-black/50 border border-white/20 rounded-md px-4 py-3 text-white focus:outline-none focus:border-white text-xs"
-                  placeholder="e.g. Physics Collision Bounds, Keyboard Teleop, Dynamic Costmap, OMPL Trajectory"
-                />
-              </div>
-            </div>
-
-            {/* File Uploads: Video URL / File, Image Preview, Code ZIP */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4 border-t border-white/10">
-              {/* Preview Video */}
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-gray-400 uppercase">Simulation Video (URL or MP4)</label>
-                <input 
-                  type="text" 
-                  value={simVideoUrl}
-                  onChange={(e) => setSimVideoUrl(e.target.value)}
-                  className="w-full bg-black/50 border border-white/20 rounded-md px-3 py-2 text-white focus:outline-none focus:border-white text-xs mb-2"
-                  placeholder="https://youtube.com/watch?v=... or direct URL"
-                />
-                <label className="border border-dashed border-white/20 rounded-md p-4 text-center hover:border-white/40 transition-colors cursor-pointer group flex flex-col items-center justify-center">
-                  <input 
-                    type="file" 
-                    className="hidden" 
-                    accept="video/*"
-                    onChange={(e) => {
-                      if (e.target.files && e.target.files[0]) {
-                        setSimVideoFile(e.target.files[0]);
-                      }
-                    }}
-                  />
-                  {simVideoFile ? (
-                    <div className="text-white flex flex-col items-center">
-                      <CheckCircle2 className="w-5 h-5 text-green-500 mb-1" />
-                      <p className="text-xs truncate max-w-[180px]">{simVideoFile.name}</p>
-                    </div>
-                  ) : (
-                    <>
-                      <Video className="w-5 h-5 text-gray-400 mb-1 group-hover:text-white" />
-                      <p className="text-xs text-gray-400 group-hover:text-white">Or upload MP4 simulation video</p>
-                    </>
-                  )}
-                </label>
-              </div>
-
-              {/* Preview Thumbnail Screenshot */}
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-gray-400 uppercase">Simulation Screenshot / Thumbnail</label>
-                <label className="border border-dashed border-white/20 rounded-md p-6 text-center hover:border-white/40 transition-colors cursor-pointer group flex flex-col items-center justify-center h-[108px]">
-                  <input 
-                    type="file" 
-                    className="hidden" 
-                    accept="image/*"
-                    onChange={(e) => {
-                      if (e.target.files && e.target.files[0]) {
-                        setSimPreviewImageFile(e.target.files[0]);
-                      }
-                    }}
-                  />
-                  {simPreviewImageFile ? (
-                    <div className="text-white flex flex-col items-center">
-                      <CheckCircle2 className="w-5 h-5 text-green-500 mb-1" />
-                      <p className="text-xs truncate max-w-[180px]">{simPreviewImageFile.name}</p>
-                    </div>
-                  ) : (
-                    <>
-                      <ImageIcon className="w-5 h-5 text-gray-400 mb-1 group-hover:text-white" />
-                      <p className="text-xs text-gray-400 group-hover:text-white">Upload Gazebo/RViz screenshot</p>
-                    </>
-                  )}
-                </label>
-              </div>
-
-              {/* Source Code ZIP */}
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-gray-400 uppercase">Simulation Package (.ZIP)</label>
-                <label className="border border-dashed border-white/20 rounded-md p-6 text-center hover:border-white/40 transition-colors cursor-pointer group flex flex-col items-center justify-center h-[108px]">
-                  <input 
-                    type="file" 
-                    className="hidden" 
-                    accept=".zip,.tar.gz,.gz"
-                    onChange={(e) => {
-                      if (e.target.files && e.target.files[0]) {
-                        setSimCodeFile(e.target.files[0]);
-                      }
-                    }}
-                  />
-                  {simCodeFile ? (
-                    <div className="text-white flex flex-col items-center">
-                      <CheckCircle2 className="w-5 h-5 text-green-500 mb-1" />
-                      <p className="text-xs truncate max-w-[180px]">{simCodeFile.name}</p>
-                    </div>
-                  ) : (
-                    <>
-                      <FileBox className="w-5 h-5 text-gray-400 mb-1 group-hover:text-white" />
-                      <p className="text-xs text-gray-400 group-hover:text-white">Upload URDF / Gazebo code .ZIP</p>
-                    </>
-                  )}
-                </label>
+              <div className="space-y-2.5">
+                {simSupplies.map((supply, index) => (
+                  <div key={index} className="flex items-center gap-2">
+                    <span className="text-gray-500 text-xs w-6 shrink-0 text-center font-mono">•</span>
+                    <input 
+                      type="text"
+                      value={supply}
+                      onChange={(e) => updateSupplyItem(index, e.target.value)}
+                      placeholder="e.g. Autodesk Fusion 360 (Design & Assembly)"
+                      className="grow bg-black/50 border border-white/20 rounded-md px-3.5 py-2 text-white text-xs focus:outline-none focus:border-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeSupplyItem(index)}
+                      className="text-gray-500 hover:text-red-400 p-2 transition-colors cursor-pointer"
+                      title="Remove Supply"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
               </div>
             </div>
 
+            {/* Dynamic Step-by-Step Builder */}
+            <div className="space-y-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-lg font-semibold text-white tracking-tight">Project Steps & Interactive 3D Models</h3>
+                  <p className="text-xs text-gray-400 mt-0.5">Add sequenced steps with images, descriptions, technical parameters, and interactive 3D STL files.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={addSimStep}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-md text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add Step #{simSteps.length + 1}</span>
+                </button>
+              </div>
+
+              <div className="space-y-6">
+                {simSteps.map((step, index) => (
+                  <div 
+                    key={step.id} 
+                    className="p-6 bg-white/5 border border-white/10 rounded-xl space-y-5 relative"
+                  >
+                    {/* Step Card Header */}
+                    <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                      <div className="flex items-center gap-3">
+                        <span className="px-2.5 py-1 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30 font-mono font-bold text-xs">
+                          Step {index + 1}
+                        </span>
+                        <input 
+                          type="text"
+                          value={step.title}
+                          onChange={(e) => updateSimStep(step.id, 'title', e.target.value)}
+                          placeholder="Step Title (e.g. Design Overview, STL Files and Export)"
+                          className="bg-transparent border-b border-white/20 text-white font-semibold text-sm focus:outline-none focus:border-white px-1 py-0.5 w-64 sm:w-96"
+                        />
+                      </div>
+
+                      {/* Move Up/Down & Delete */}
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => moveSimStep(index, 'up')}
+                          disabled={index === 0}
+                          className="p-1.5 text-gray-400 hover:text-white disabled:opacity-30 disabled:hover:text-gray-400 transition-colors cursor-pointer"
+                          title="Move Step Up"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveSimStep(index, 'down')}
+                          disabled={index === simSteps.length - 1}
+                          className="p-1.5 text-gray-400 hover:text-white disabled:opacity-30 disabled:hover:text-gray-400 transition-colors cursor-pointer"
+                          title="Move Step Down"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        {simSteps.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeSimStep(step.id)}
+                            className="p-1.5 text-gray-400 hover:text-red-400 transition-colors cursor-pointer ml-1"
+                            title="Delete Step"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Step Description */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Step Description</label>
+                      <textarea 
+                        rows={3}
+                        value={step.description}
+                        onChange={(e) => updateSimStep(step.id, 'description', e.target.value)}
+                        placeholder="Detailed instructions or explanation for this step..."
+                        className="w-full bg-black/50 border border-white/20 rounded-md p-3 text-white text-xs leading-relaxed focus:outline-none focus:border-white"
+                      />
+                    </div>
+
+                    {/* Step Media: Images & 3D Model Attachment */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* Step Images */}
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-gray-400 uppercase tracking-wider flex items-center justify-between">
+                          <span>Step Screenshots / CAD Images</span>
+                          <span className="text-[10px] text-gray-500">Multiple files supported</span>
+                        </label>
+                        <label className="border border-dashed border-white/20 rounded-md p-4 text-center hover:border-white/40 transition-colors cursor-pointer group flex flex-col items-center justify-center">
+                          <input 
+                            type="file"
+                            multiple
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              if (e.target.files) {
+                                const newFiles = Array.from(e.target.files);
+                                updateSimStep(step.id, 'imageFiles', [...step.imageFiles, ...newFiles]);
+                              }
+                            }}
+                          />
+                          <ImageIcon className="w-5 h-5 text-gray-400 mb-1 group-hover:text-white" />
+                          <p className="text-xs text-gray-400 group-hover:text-white">
+                            {step.imageFiles.length > 0 
+                              ? `${step.imageFiles.length} Image(s) Attached (Click to add more)` 
+                              : 'Upload CAD screenshots / diagrams'}
+                          </p>
+                        </label>
+                      </div>
+
+                      {/* Interactive 3D Model Attachment (.STL, .GLB, .GLTF) */}
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-gray-400 uppercase tracking-wider flex items-center justify-between">
+                          <span className="flex items-center gap-1.5 text-blue-400">
+                            <Box className="w-3.5 h-3.5" />
+                            <span>Interactive 3D Model File (.STL / .GLB)</span>
+                          </span>
+                          <span className="text-[10px] text-gray-500">Renders live 3D viewer</span>
+                        </label>
+                        <label className="border border-dashed border-blue-500/30 bg-blue-500/5 rounded-md p-4 text-center hover:border-blue-400 transition-colors cursor-pointer group flex flex-col items-center justify-center">
+                          <input 
+                            type="file"
+                            accept=".stl,.glb,.gltf"
+                            className="hidden"
+                            onChange={(e) => {
+                              if (e.target.files && e.target.files[0]) {
+                                const file = e.target.files[0];
+                                const format = file.name.endsWith('.glb') ? 'glb' : file.name.endsWith('.gltf') ? 'gltf' : 'stl';
+                                updateSimStep(step.id, 'modelFile', file);
+                                updateSimStep(step.id, 'modelFormat', format);
+                              }
+                            }}
+                          />
+                          {step.modelFile ? (
+                            <div className="flex items-center gap-2 text-white">
+                              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                              <span className="text-xs font-mono font-medium truncate max-w-xs">{step.modelFile.name}</span>
+                            </div>
+                          ) : (
+                            <>
+                              <Box className="w-5 h-5 text-blue-400 mb-1 group-hover:scale-110 transition-transform" />
+                              <p className="text-xs text-blue-300 group-hover:text-white">Attach .STL or .GLB for this step</p>
+                            </>
+                          )}
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* Step Notes & Specifications (e.g. 3D printing settings, joints) */}
+                    <div className="pt-2 border-t border-white/10 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-[11px] font-medium text-gray-400 uppercase tracking-wider">
+                          Technical Specs / Printing Notes (Optional)
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => addSimStepNote(step.id)}
+                          className="text-[11px] text-blue-400 hover:text-blue-300 font-medium flex items-center gap-1 cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                          <span>Add Spec / Setting</span>
+                        </button>
+                      </div>
+
+                      {step.notes.length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                          {step.notes.map((note, nIdx) => (
+                            <div key={nIdx} className="flex items-center gap-2">
+                              <input 
+                                type="text"
+                                placeholder="Label (e.g. Material)"
+                                value={note.label}
+                                onChange={(e) => updateSimStepNote(step.id, nIdx, 'label', e.target.value)}
+                                className="w-1/3 bg-black/50 border border-white/20 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none"
+                              />
+                              <input 
+                                type="text"
+                                placeholder="Value (e.g. PLA, 0.2 mm)"
+                                value={note.value}
+                                onChange={(e) => updateSimStepNote(step.id, nIdx, 'value', e.target.value)}
+                                className="grow bg-black/50 border border-white/20 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => removeSimStepNote(step.id, nIdx)}
+                                className="text-gray-500 hover:text-red-400 p-1 cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Add Step Button */}
+              <button
+                type="button"
+                onClick={addSimStep}
+                className="w-full py-3 bg-white/5 border border-dashed border-white/20 hover:border-blue-400 hover:text-blue-400 text-gray-400 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Step #{simSteps.length + 1}</span>
+              </button>
+            </div>
+
+            {/* Submit Button */}
             <button 
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-4 bg-white hover:bg-gray-200 disabled:opacity-50 text-black rounded-md font-semibold transition-colors flex justify-center items-center gap-2 cursor-pointer shadow-lg"
+              className="w-full py-4 bg-white hover:bg-gray-200 disabled:opacity-50 text-black rounded-xl font-bold transition-colors flex justify-center items-center gap-2 cursor-pointer shadow-lg text-sm"
             >
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin" />
-                  Publishing Simulation Project...
+                  Publishing Simulation & 3D Project Guide...
                 </>
-              ) : 'Publish Simulation Project & Commands'}
+              ) : 'Publish Simulation & 3D Project Guide'}
             </button>
           </form>
         )}
