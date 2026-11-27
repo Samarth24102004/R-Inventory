@@ -54,20 +54,17 @@ export default function Interactive3DViewer({
   const initialCamPosRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 5));
   const initialTargetRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
 
-  // Robust resize function that updates renderer and projection matrix without changing alignment
-  const updateDimensionsAndCamera = useCallback(() => {
-    const container = containerRef.current;
+  // Precise canvas & camera dimension updater without layout shifts
+  const handleResize = useCallback((width: number, height: number) => {
     const renderer = rendererRef.current;
     const camera = cameraRef.current;
-    if (!container || !renderer || !camera) return;
+    if (!renderer || !camera || width <= 0 || height <= 0) return;
 
-    const w = container.clientWidth;
-    const h = container.clientHeight;
-    if (w <= 0 || h <= 0) return;
-
-    camera.aspect = w / h;
+    camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    renderer.setSize(w, h);
+
+    // Pass false as 3rd param to prevent Three.js from setting inline style.width/height on canvas
+    renderer.setSize(width, height, false);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
     if (controlsRef.current) {
@@ -75,30 +72,62 @@ export default function Interactive3DViewer({
     }
   }, []);
 
+  const updateDimensionsAndCamera = useCallback(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    const w = Math.floor(rect.width);
+    const h = Math.floor(rect.height);
+    if (w > 0 && h > 0) {
+      handleResize(w, h);
+    }
+  }, [handleResize]);
+
   // Sync fullscreen state with native browser events (e.g. clicking browser cross button or pressing ESC)
   useEffect(() => {
     const handleFullscreenChange = () => {
+      const fullscreenEl = 
+        document.fullscreenElement || 
+        (document as any).webkitFullscreenElement || 
+        (document as any).mozFullScreenElement || 
+        (document as any).msFullscreenElement;
+
       const isCurrentlyFullscreen = Boolean(
-        document.fullscreenElement && document.fullscreenElement === containerRef.current
+        fullscreenEl && (fullscreenEl === containerRef.current || containerRef.current?.contains(fullscreenEl as Node))
       );
       setIsFullscreen(isCurrentlyFullscreen);
 
-      // Trigger multi-tick resize updates to handle smooth browser transition animations
-      updateDimensionsAndCamera();
-      requestAnimationFrame(updateDimensionsAndCamera);
-      setTimeout(updateDimensionsAndCamera, 60);
-      setTimeout(updateDimensionsAndCamera, 160);
-      setTimeout(updateDimensionsAndCamera, 300);
+      const runResize = () => {
+        if (!containerRef.current) return;
+        const rect = containerRef.current.getBoundingClientRect();
+        const w = Math.floor(rect.width);
+        const h = Math.floor(rect.height);
+        if (w > 0 && h > 0) {
+          handleResize(w, h);
+        }
+      };
+
+      // Trigger multi-tick resize updates across animation frames to match browser exit animations
+      runResize();
+      requestAnimationFrame(runResize);
+      setTimeout(runResize, 50);
+      setTimeout(runResize, 150);
+      setTimeout(runResize, 300);
+      setTimeout(runResize, 500);
     };
 
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    document.addEventListener('mozfullscreenchange', handleFullscreenChange);
+    document.addEventListener('MSFullscreenChange', handleFullscreenChange);
 
     return () => {
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
       document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+      document.removeEventListener('mozfullscreenchange', handleFullscreenChange);
+      document.removeEventListener('MSFullscreenChange', handleFullscreenChange);
     };
-  }, [updateDimensionsAndCamera]);
+  }, [handleResize]);
 
   useEffect(() => {
     if (!canvasRef.current || !containerRef.current || !modelUrl) return;
@@ -132,7 +161,7 @@ export default function Interactive3DViewer({
         powerPreference: 'high-performance'
       });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      renderer.setSize(width, height);
+      renderer.setSize(width, height, false);
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       rendererRef.current = renderer;
@@ -284,9 +313,14 @@ export default function Interactive3DViewer({
     };
     animate();
 
-    // Resize observer to watch container size
-    const resizeObserver = new ResizeObserver(() => {
-      updateDimensionsAndCamera();
+    // Resize observer to watch container size accurately
+    const resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const { width, height } = entry.contentRect;
+        if (width > 0 && height > 0) {
+          handleResize(Math.floor(width), Math.floor(height));
+        }
+      }
     });
     resizeObserver.observe(container);
 
@@ -307,7 +341,7 @@ export default function Interactive3DViewer({
         }
       });
     };
-  }, [modelUrl, fileFormat, defaultColor, updateDimensionsAndCamera]);
+  }, [modelUrl, fileFormat, defaultColor, handleResize]);
 
   // Toggle wireframe
   const toggleWireframe = () => {
@@ -344,17 +378,37 @@ export default function Interactive3DViewer({
   // Toggle Fullscreen
   const toggleFullscreen = () => {
     if (!containerRef.current) return;
-    if (!document.fullscreenElement) {
-      containerRef.current.requestFullscreen().then(() => {
+    const fullscreenEl = 
+      document.fullscreenElement || 
+      (document as any).webkitFullscreenElement || 
+      (document as any).mozFullScreenElement || 
+      (document as any).msFullscreenElement;
+
+    if (!fullscreenEl) {
+      const el = containerRef.current as any;
+      const requestMethod = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+      if (requestMethod) {
+        requestMethod.call(el).then(() => {
+          setIsFullscreen(true);
+          setTimeout(updateDimensionsAndCamera, 50);
+        }).catch(() => {
+          setIsFullscreen(true);
+        });
+      } else {
         setIsFullscreen(true);
-        setTimeout(updateDimensionsAndCamera, 50);
-      }).catch(console.error);
+      }
     } else {
-      if (document.exitFullscreen) {
-        document.exitFullscreen().then(() => {
+      const doc = document as any;
+      const exitMethod = doc.exitFullscreen || doc.webkitExitFullscreen || doc.mozCancelFullScreen || doc.msExitFullscreen;
+      if (exitMethod) {
+        exitMethod.call(doc).then(() => {
           setIsFullscreen(false);
           setTimeout(updateDimensionsAndCamera, 50);
-        }).catch(console.error);
+        }).catch(() => {
+          setIsFullscreen(false);
+        });
+      } else {
+        setIsFullscreen(false);
       }
     }
   };
@@ -410,7 +464,11 @@ export default function Interactive3DViewer({
       </div>
 
       {/* 3D Canvas */}
-      <canvas ref={canvasRef} className="w-full h-full cursor-grab active:cursor-grabbing block" />
+      <canvas 
+        ref={canvasRef} 
+        className="w-full h-full cursor-grab active:cursor-grabbing block" 
+        style={{ width: '100%', height: '100%', display: 'block' }}
+      />
 
       {/* Loading Overlay */}
       {loading && (
