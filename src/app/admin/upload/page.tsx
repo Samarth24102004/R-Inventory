@@ -1283,7 +1283,7 @@ export default function AdminUploadPage() {
               ) : 'Publish 3D Model'}
             </button>
           </form>
-        ) : (
+        ) : uploadType === 'manual' ? (
           <form onSubmit={handleManualSubmit} className="space-y-8">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
@@ -1474,9 +1474,7 @@ export default function AdminUploadPage() {
               ) : 'Publish Manual Guide'}
             </button>
           </form>
-        )}
-
-        {uploadType === 'simulation' && (
+        ) : uploadType === 'simulation' ? (
           <form onSubmit={handleSimulationSubmit} className="space-y-10">
             {/* Header info */}
             <div className="border-b border-white/10 pb-6 space-y-6">
@@ -1836,7 +1834,7 @@ export default function AdminUploadPage() {
               ) : 'Publish Simulation & 3D Project Guide'}
             </button>
           </form>
-        )}
+        ) : null}
       </div>
 
       <div className="max-w-4xl mx-auto mt-12 bg-[#0a0a0a] p-10 rounded-xl border border-white/10 shadow-lg">
