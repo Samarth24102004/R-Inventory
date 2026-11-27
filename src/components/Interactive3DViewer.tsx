@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
@@ -14,7 +14,8 @@ import {
   Download, 
   Loader2, 
   Box, 
-  AlertCircle 
+  AlertCircle,
+  X
 } from 'lucide-react';
 
 interface Interactive3DViewerProps {
@@ -43,14 +44,61 @@ export default function Interactive3DViewer({
   const [showGrid, setShowGrid] = useState(true);
   const [dimensions, setDimensions] = useState<{ x: number; y: number; z: number } | null>(null);
 
-  // References for Three.js instances to allow toggle interactions
+  // References for Three.js instances to allow toggle interactions and robust resizing
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const gridHelperRef = useRef<THREE.GridHelper | null>(null);
   const meshGroupRef = useRef<THREE.Group | null>(null);
   const initialCamPosRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 5));
   const initialTargetRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0));
+
+  // Robust resize function that updates renderer and projection matrix without changing alignment
+  const updateDimensionsAndCamera = useCallback(() => {
+    const container = containerRef.current;
+    const renderer = rendererRef.current;
+    const camera = cameraRef.current;
+    if (!container || !renderer || !camera) return;
+
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (w <= 0 || h <= 0) return;
+
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    if (controlsRef.current) {
+      controlsRef.current.update();
+    }
+  }, []);
+
+  // Sync fullscreen state with native browser events (e.g. clicking browser cross button or pressing ESC)
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      const isCurrentlyFullscreen = Boolean(
+        document.fullscreenElement && document.fullscreenElement === containerRef.current
+      );
+      setIsFullscreen(isCurrentlyFullscreen);
+
+      // Trigger multi-tick resize updates to handle smooth browser transition animations
+      updateDimensionsAndCamera();
+      requestAnimationFrame(updateDimensionsAndCamera);
+      setTimeout(updateDimensionsAndCamera, 60);
+      setTimeout(updateDimensionsAndCamera, 160);
+      setTimeout(updateDimensionsAndCamera, 300);
+    };
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+    };
+  }, [updateDimensionsAndCamera]);
 
   useEffect(() => {
     if (!canvasRef.current || !containerRef.current || !modelUrl) return;
@@ -87,6 +135,7 @@ export default function Interactive3DViewer({
       renderer.setSize(width, height);
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      rendererRef.current = renderer;
     } catch (e: any) {
       setError(`WebGL initialization failed: ${e?.message || 'Unsupported graphics device'}`);
       setLoading(false);
@@ -235,17 +284,10 @@ export default function Interactive3DViewer({
     };
     animate();
 
-    // Resize handler
-    const handleResize = () => {
-      if (!container || !renderer || !camera) return;
-      const newWidth = container.clientWidth;
-      const newHeight = container.clientHeight;
-      camera.aspect = newWidth / newHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(newWidth, newHeight);
-    };
-
-    const resizeObserver = new ResizeObserver(handleResize);
+    // Resize observer to watch container size
+    const resizeObserver = new ResizeObserver(() => {
+      updateDimensionsAndCamera();
+    });
     resizeObserver.observe(container);
 
     return () => {
@@ -265,7 +307,7 @@ export default function Interactive3DViewer({
         }
       });
     };
-  }, [modelUrl, fileFormat, defaultColor]);
+  }, [modelUrl, fileFormat, defaultColor, updateDimensionsAndCamera]);
 
   // Toggle wireframe
   const toggleWireframe = () => {
@@ -303,9 +345,17 @@ export default function Interactive3DViewer({
   const toggleFullscreen = () => {
     if (!containerRef.current) return;
     if (!document.fullscreenElement) {
-      containerRef.current.requestFullscreen().then(() => setIsFullscreen(true)).catch(console.error);
+      containerRef.current.requestFullscreen().then(() => {
+        setIsFullscreen(true);
+        setTimeout(updateDimensionsAndCamera, 50);
+      }).catch(console.error);
     } else {
-      document.exitFullscreen().then(() => setIsFullscreen(false)).catch(console.error);
+      if (document.exitFullscreen) {
+        document.exitFullscreen().then(() => {
+          setIsFullscreen(false);
+          setTimeout(updateDimensionsAndCamera, 50);
+        }).catch(console.error);
+      }
     }
   };
 
@@ -313,7 +363,7 @@ export default function Interactive3DViewer({
     <div 
       ref={containerRef}
       className={`relative w-full rounded-2xl overflow-hidden bg-[#e5e7eb] border border-gray-300 shadow-sm flex flex-col ${
-        isFullscreen ? 'fixed inset-0 z-50 rounded-none h-screen w-screen' : 'h-[440px] sm:h-[500px]'
+        isFullscreen ? 'fixed inset-0 z-50 rounded-none h-screen w-screen !m-0' : 'h-[440px] sm:h-[500px]'
       } ${className}`}
     >
       {/* Top Bar: Model Name & Dimensions */}
@@ -330,20 +380,33 @@ export default function Interactive3DViewer({
           )}
         </div>
 
-        {/* Download Button */}
-        {modelUrl && (
-          <a
-            href={modelUrl}
-            download={modelName}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-white/90 hover:bg-white text-gray-700 hover:text-black rounded-lg text-xs font-medium border border-gray-200 shadow-sm pointer-events-auto transition-all active:scale-95"
-            title="Download 3D File"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Download</span>
-          </a>
-        )}
+        {/* Top Right Controls (Download + Exit Fullscreen if active) */}
+        <div className="flex items-center gap-2 pointer-events-auto">
+          {modelUrl && (
+            <a
+              href={modelUrl}
+              download={modelName}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-white/90 hover:bg-white text-gray-700 hover:text-black rounded-lg text-xs font-medium border border-gray-200 shadow-sm transition-all active:scale-95"
+              title="Download 3D File"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Download</span>
+            </a>
+          )}
+
+          {isFullscreen && (
+            <button
+              onClick={toggleFullscreen}
+              className="p-1.5 bg-gray-900/80 hover:bg-gray-900 text-white rounded-lg text-xs border border-gray-700 shadow-sm transition-colors cursor-pointer flex items-center gap-1 px-2.5"
+              title="Exit Fullscreen"
+            >
+              <X className="w-4 h-4" />
+              <span>Exit</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* 3D Canvas */}

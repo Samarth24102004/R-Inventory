@@ -24,7 +24,6 @@ export default function SimulationPage() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
-  const [activeSlug, setActiveSlug] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchSimulations = async () => {
@@ -37,14 +36,6 @@ export default function SimulationPage() {
 
         if (!error && data && data.length > 0) {
           setSimulations(data);
-          // Check if URL query has a slug or default to the first
-          const urlParams = new URLSearchParams(window.location.search);
-          const querySlug = urlParams.get('slug');
-          if (querySlug && data.some(s => s.slug === querySlug)) {
-            setActiveSlug(querySlug);
-          } else if (data.length === 1) {
-            setActiveSlug(data[0].slug);
-          }
         } else {
           setSimulations([]);
         }
@@ -72,9 +63,6 @@ export default function SimulationPage() {
     return matchesSearch && matchesCategory;
   });
 
-  // If a single project is active or selected, show its full Instructables-style view
-  const currentProject = simulations.find(s => s.slug === activeSlug);
-
   if (loading) {
     return (
       <div className="min-h-screen bg-white flex flex-col items-center justify-center p-8 gap-3">
@@ -82,11 +70,6 @@ export default function SimulationPage() {
         <p className="text-sm text-gray-500 font-medium">Loading simulation projects...</p>
       </div>
     );
-  }
-
-  // If there's an active single project selected and user isn't in grid mode
-  if (currentProject && simulations.length === 1) {
-    return <SimulationProjectView project={currentProject} allProjects={simulations} />;
   }
 
   return (
