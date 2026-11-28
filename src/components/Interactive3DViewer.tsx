@@ -15,7 +15,8 @@ import {
   Loader2, 
   Box, 
   AlertCircle,
-  X
+  X,
+  Lock
 } from 'lucide-react';
 
 interface Interactive3DViewerProps {
@@ -24,6 +25,10 @@ interface Interactive3DViewerProps {
   fileFormat?: 'stl' | 'glb' | 'gltf';
   className?: string;
   defaultColor?: string;
+  onDownload?: () => void;
+  downloadLabel?: string;
+  isDownloadLocked?: boolean;
+  hideDownload?: boolean;
 }
 
 export default function Interactive3DViewer({
@@ -31,7 +36,11 @@ export default function Interactive3DViewer({
   modelName = 'model.stl',
   fileFormat,
   className = '',
-  defaultColor = '#3b82f6'
+  defaultColor = '#3b82f6',
+  onDownload,
+  downloadLabel,
+  isDownloadLocked = false,
+  hideDownload = false
 }: Interactive3DViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -304,10 +313,33 @@ export default function Interactive3DViewer({
       );
     }
 
-    // Render loop
+    // Render loop with automatic resize reconciliation
     let animationFrameId: number;
     const animate = () => {
       animationFrameId = requestAnimationFrame(animate);
+
+      // Auto-reconcile renderer & camera size to container dimensions every frame (fixes fullscreen exit alignment shift)
+      const container = containerRef.current;
+      if (container && renderer && camera) {
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (w > 0 && h > 0) {
+          const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+          const currentW = renderer.domElement.width;
+          const currentH = renderer.domElement.height;
+          const targetW = Math.floor(w * pixelRatio);
+          const targetH = Math.floor(h * pixelRatio);
+          if (currentW !== targetW || currentH !== targetH) {
+            renderer.setSize(w, h, false);
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            if (controlsRef.current) {
+              controlsRef.current.update();
+            }
+          }
+        }
+      }
+
       controls.update();
       renderer.render(scene, camera);
     };
@@ -436,18 +468,38 @@ export default function Interactive3DViewer({
 
         {/* Top Right Controls (Download + Exit Fullscreen if active) */}
         <div className="flex items-center gap-2 pointer-events-auto">
-          {modelUrl && (
-            <a
-              href={modelUrl}
-              download={modelName}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-white/90 hover:bg-white text-gray-700 hover:text-black rounded-lg text-xs font-medium border border-gray-200 shadow-sm transition-all active:scale-95"
-              title="Download 3D File"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Download</span>
-            </a>
+          {!hideDownload && modelUrl && (
+            isDownloadLocked ? (
+              <button
+                onClick={onDownload}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-all active:scale-95 cursor-pointer"
+                title="Unlock and download 3D file"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>{downloadLabel || 'Unlock Download'}</span>
+              </button>
+            ) : onDownload ? (
+              <button
+                onClick={onDownload}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-white/90 hover:bg-white text-gray-700 hover:text-black rounded-lg text-xs font-medium border border-gray-200 shadow-sm transition-all active:scale-95 cursor-pointer"
+                title="Download 3D File"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{downloadLabel || 'Download'}</span>
+              </button>
+            ) : (
+              <a
+                href={modelUrl}
+                download={modelName}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-white/90 hover:bg-white text-gray-700 hover:text-black rounded-lg text-xs font-medium border border-gray-200 shadow-sm transition-all active:scale-95"
+                title="Download 3D File"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Download</span>
+              </a>
+            )
           )}
 
           {isFullscreen && (

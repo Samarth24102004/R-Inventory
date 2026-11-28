@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { SimulationProject } from '@/components/SimulationProjectView';
 import AuthModal from '@/components/AuthModal';
+import Interactive3DViewer from '@/components/Interactive3DViewer';
 import { 
   Play, 
   Search, 
@@ -22,7 +23,9 @@ import {
   ShoppingCart,
   ArrowUpDown,
   Cpu,
-  Layers
+  Layers,
+  X,
+  Eye
 } from 'lucide-react';
 import Footer from '@/components/Footer';
 
@@ -77,6 +80,10 @@ function SimulationHubContent() {
   const [purchasingSimId, setPurchasingSimId] = useState<string | null>(null);
   const [purchasingModelId, setPurchasingModelId] = useState<string | null>(null);
   const [downloadingModelId, setDownloadingModelId] = useState<string | null>(null);
+
+  // 3D Preview Modal State (Free for all users)
+  const [active3DPreview, setActive3DPreview] = useState<{ model: ThreeDModel; viewUrl: string } | null>(null);
+  const [loading3DPreviewId, setLoading3DPreviewId] = useState<string | null>(null);
 
   // Modals
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
@@ -225,6 +232,25 @@ function SimulationHubContent() {
   // Counts for tabs
   const simCount = unifiedItems.filter(i => i.itemType === 'simulation').length;
   const modelCount = unifiedItems.filter(i => i.itemType === 'model').length;
+
+  // Actions: Open Free 3D Preview (Three.js WebGL)
+  const handleOpen3DPreview = async (model: ThreeDModel) => {
+    setLoading3DPreviewId(model.id);
+    try {
+      const res = await fetch(`/api/view-stl?modelId=${model.id}`);
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+
+      setActive3DPreview({
+        model,
+        viewUrl: data.viewUrl
+      });
+    } catch (err: any) {
+      alert(err.message || "Failed to load 3D preview");
+    } finally {
+      setLoading3DPreviewId(null);
+    }
+  };
 
   // Actions: Download STL
   const handleDownloadSTL = async (model: ThreeDModel) => {
@@ -603,20 +629,43 @@ function SimulationHubContent() {
               >
                 {/* Media / Thumbnail */}
                 <div className="relative h-52 bg-gray-100 overflow-hidden shrink-0">
-                  {item.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={item.imageUrl}
-                      alt={item.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center text-gray-300 bg-gray-50">
-                      {item.itemType === 'simulation' ? (
-                        <Cpu className="w-12 h-12 stroke-[1.2]" />
+                  {item.itemType === 'simulation' ? (
+                    <Link href={`/simulation/${item.slug}`} className="block w-full h-full">
+                      {item.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={item.imageUrl}
+                          alt={item.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
                       ) : (
-                        <Box className="w-12 h-12 stroke-[1.2]" />
+                        <div className="w-full h-full flex flex-col items-center justify-center text-gray-300 bg-gray-50">
+                          <Cpu className="w-12 h-12 stroke-[1.2]" />
+                        </div>
                       )}
+                    </Link>
+                  ) : (
+                    <div 
+                      onClick={() => handleOpen3DPreview(item.raw)}
+                      className="w-full h-full cursor-pointer relative group/thumb"
+                      title="Click to inspect 3D model in Three.js (Free)"
+                    >
+                      {item.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={item.imageUrl}
+                          alt={item.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center text-gray-300 bg-gray-50">
+                          <Box className="w-12 h-12 stroke-[1.2]" />
+                        </div>
+                      )}
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center gap-2 text-white text-xs font-semibold backdrop-blur-xs">
+                        <Box className="w-4 h-4 text-[#B6FFFA]" />
+                        <span>Inspect in 3D (Free)</span>
+                      </div>
                     </div>
                   )}
 
@@ -688,81 +737,77 @@ function SimulationHubContent() {
                   {/* Card Actions */}
                   <div className="pt-1">
                     {item.itemType === 'simulation' ? (
-                      // Simulation Action
-                      item.price <= 0 || item.isPurchased ? (
+                      // Simulation Action: Always viewable for free!
+                      <div className="space-y-1.5 w-full">
                         <Link
                           href={`/simulation/${item.slug}`}
-                          className="w-full py-2.5 rounded-xl text-xs font-semibold bg-gray-900 hover:bg-gray-800 text-white transition-colors flex items-center justify-center gap-1.5 active:scale-98"
+                          className="w-full py-2.5 rounded-xl text-xs font-semibold bg-gray-900 hover:bg-gray-800 text-white transition-colors flex items-center justify-center gap-1.5 active:scale-98 shadow-xs"
                         >
-                          <span>{item.isPurchased ? '✓ Unlocked • View Guide' : 'View Simulation Guide'}</span>
+                          <span>{item.isPurchased ? '✓ Owned • View Simulation' : 'Explore Simulation & 3D Guide'}</span>
                           <ChevronRight className="w-3.5 h-3.5" />
                         </Link>
-                      ) : (
-                        <div className="space-y-1.5 w-full">
-                          <button
-                            onClick={() => handleUnlockSimulation(item.raw)}
-                            disabled={purchasingSimId === item.id}
-                            className="w-full py-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition-all shadow-md hover:shadow-blue-500/25 flex items-center justify-center gap-2 cursor-pointer active:scale-98 disabled:opacity-50"
-                          >
-                            {purchasingSimId === item.id ? (
-                              <>
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                <span>Opening Payment...</span>
-                              </>
-                            ) : (
-                              <>
-                                <ShieldCheck className="w-4 h-4" />
-                                <span>Unlock Guide • ₹{item.price}</span>
-                              </>
-                            )}
-                          </button>
-                          <Link
-                            href={`/simulation/${item.slug}`}
-                            className="block text-center text-[11px] font-medium text-gray-500 hover:text-blue-600 transition-colors"
-                          >
-                            Preview details & 3D info →
-                          </Link>
+                        <div className="flex items-center justify-between text-[11px] px-1 text-gray-500 font-medium">
+                          <span className="flex items-center gap-1 text-blue-600">
+                            <Eye className="w-3 h-3" /> Free 3D & Steps
+                          </span>
+                          {item.price > 0 ? (
+                            <span className="text-gray-700 font-mono">
+                              CAD Download: ₹{item.price}
+                            </span>
+                          ) : (
+                            <span className="text-emerald-600 font-semibold">
+                              Free CAD Files
+                            </span>
+                          )}
                         </div>
-                      )
+                      </div>
                     ) : (
-                      // 3D Model Action
-                      item.price <= 0 || item.isPurchased ? (
+                      // 3D Model Action: Free 3D view in modal + Download/Buy
+                      <div className="grid grid-cols-2 gap-2 w-full">
                         <button
-                          onClick={() => handleDownloadSTL(item.raw)}
-                          disabled={downloadingModelId === item.id}
-                          className="w-full py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors flex items-center justify-center gap-2 active:scale-98 cursor-pointer disabled:opacity-50 shadow-xs"
+                          onClick={() => handleOpen3DPreview(item.raw)}
+                          disabled={loading3DPreviewId === item.id}
+                          className="py-2.5 px-3 rounded-xl text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200/80 transition-colors flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 disabled:opacity-50"
+                          title="Inspect 3D model in Three.js (Free)"
                         >
-                          {downloadingModelId === item.id ? (
-                            <>
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              <span>Preparing Download...</span>
-                            </>
+                          {loading3DPreviewId === item.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           ) : (
-                            <>
-                              <Download className="w-4 h-4" />
-                              <span>{item.isPurchased ? 'Download STL File' : 'Download Free STL'}</span>
-                            </>
+                            <Box className="w-3.5 h-3.5" />
                           )}
+                          <span>3D View</span>
                         </button>
-                      ) : (
-                        <button
-                          onClick={() => handleBuySTL(item.raw)}
-                          disabled={purchasingModelId === item.id}
-                          className="w-full py-2.5 rounded-xl text-xs font-bold bg-[#0B2447] hover:bg-[#19376D] text-[#B6FFFA] transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98 disabled:opacity-50 shadow-xs"
-                        >
-                          {purchasingModelId === item.id ? (
-                            <>
+
+                        {item.price <= 0 || item.isPurchased ? (
+                          <button
+                            onClick={() => handleDownloadSTL(item.raw)}
+                            disabled={downloadingModelId === item.id}
+                            className="py-2.5 px-3 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 disabled:opacity-50 shadow-xs"
+                            title="Download STL File"
+                          >
+                            {downloadingModelId === item.id ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              <span>Opening Gateway...</span>
-                            </>
-                          ) : (
-                            <>
-                              <ShoppingCart className="w-4 h-4" />
-                              <span>Buy STL File • ₹{item.price}</span>
-                            </>
-                          )}
-                        </button>
-                      )
+                            ) : (
+                              <Download className="w-3.5 h-3.5" />
+                            )}
+                            <span>Download</span>
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => handleBuySTL(item.raw)}
+                            disabled={purchasingModelId === item.id}
+                            className="py-2.5 px-3 rounded-xl text-xs font-bold bg-[#0B2447] hover:bg-[#19376D] text-[#B6FFFA] transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 disabled:opacity-50 shadow-xs"
+                            title={`Buy STL File for ₹${item.price}`}
+                          >
+                            {purchasingModelId === item.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <ShoppingCart className="w-3.5 h-3.5" />
+                            )}
+                            <span>₹{item.price}</span>
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -771,6 +816,95 @@ function SimulationHubContent() {
           </div>
         )}
       </div>
+
+      {/* 3D Model Free Preview Modal */}
+      {active3DPreview && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 sm:p-6 animate-in fade-in">
+          <div className="bg-white rounded-3xl w-full max-w-4xl max-h-[90vh] overflow-hidden shadow-2xl border border-gray-200 flex flex-col relative">
+            {/* Modal Header */}
+            <div className="p-4 px-6 border-b border-gray-100 flex items-center justify-between bg-white shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <Box className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 truncate max-w-md">
+                    {active3DPreview.model.title}
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    Interactive Three.js 3D Inspection • Free to View
+                  </p>
+                </div>
+              </div>
+
+              <button
+                onClick={() => setActive3DPreview(null)}
+                className="p-2 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+                title="Close 3D Viewer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* 3D Canvas Body */}
+            <div className="h-[480px] sm:h-[540px] w-full bg-[#f3f4f6] relative">
+              <Interactive3DViewer
+                modelUrl={active3DPreview.viewUrl}
+                modelName={`${active3DPreview.model.title}.stl`}
+                fileFormat="stl"
+                isDownloadLocked={
+                  Number(active3DPreview.model.price || 0) > 0 &&
+                  !purchasedModelIds.includes(active3DPreview.model.id)
+                }
+                onDownload={() => {
+                  const isLocked = Number(active3DPreview.model.price || 0) > 0 &&
+                    !purchasedModelIds.includes(active3DPreview.model.id);
+                  if (isLocked) {
+                    handleBuySTL(active3DPreview.model);
+                  } else {
+                    handleDownloadSTL(active3DPreview.model);
+                  }
+                }}
+                downloadLabel={
+                  Number(active3DPreview.model.price || 0) > 0 &&
+                  !purchasedModelIds.includes(active3DPreview.model.id)
+                    ? `Unlock Download (₹${active3DPreview.model.price})`
+                    : 'Download STL'
+                }
+              />
+            </div>
+
+            {/* Modal Footer / Info Bar */}
+            <div className="p-4 px-6 bg-gray-50 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+              <span className="text-gray-500">
+                Rotate with left click, pan with right click, zoom with scroll wheel.
+              </span>
+              <div className="flex items-center gap-2">
+                {(Number(active3DPreview.model.price || 0) > 0 &&
+                  !purchasedModelIds.includes(active3DPreview.model.id)) ? (
+                  <button
+                    onClick={() => handleBuySTL(active3DPreview.model)}
+                    disabled={purchasingModelId === active3DPreview.model.id}
+                    className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <ShoppingCart className="w-4 h-4" />
+                    <span>Unlock Raw STL • ₹{active3DPreview.model.price}</span>
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => handleDownloadSTL(active3DPreview.model)}
+                    disabled={downloadingModelId === active3DPreview.model.id}
+                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download STL File</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Payment Confirmation Modal */}
       {paymentConfirmation && (

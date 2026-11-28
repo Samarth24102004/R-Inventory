@@ -362,88 +362,59 @@ export default function SimulationProjectView({ project, allProjects = [] }: Sim
           </div>
         )}
 
-        {/* Premium Paywall Card (Shown when simulation is paid and user has not purchased yet) */}
-        {!hasPurchased && (
-          <section className="my-10 rounded-3xl bg-linear-to-b from-gray-900 to-gray-950 text-white p-8 sm:p-12 border border-gray-800 shadow-2xl relative overflow-hidden">
+        {/* CAD Downloads Access Banner (Shown when simulation is paid and unpurchased) */}
+        {!hasPurchased && Number(project.price || 0) > 0 && (
+          <section className="my-8 rounded-3xl bg-linear-to-b from-gray-900 to-gray-950 text-white p-6 sm:p-8 border border-gray-800 shadow-xl relative overflow-hidden">
             <div className="absolute top-0 right-0 -mt-12 -mr-12 w-96 h-96 bg-blue-600/15 rounded-full blur-3xl pointer-events-none"></div>
-            <div className="max-w-2xl mx-auto text-center space-y-6 relative z-10">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-semibold uppercase tracking-wider">
-                <Lock className="w-3.5 h-3.5" />
-                <span>Premium Engineering Simulation</span>
-              </div>
-
-              <div className="space-y-2">
-                <h3 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                  Unlock Full Simulation & 3D Interactive Model
+            <div className="flex flex-col md:flex-row items-center justify-between gap-6 relative z-10">
+              <div className="space-y-2 text-center md:text-left">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-semibold uppercase tracking-wider">
+                  <Download className="w-3.5 h-3.5" />
+                  <span>CAD & 3D Print Downloads</span>
+                </div>
+                <h3 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
+                  Download Full CAD & 3D Printable STL Files
                 </h3>
-                <p className="text-sm text-gray-400 leading-relaxed max-w-lg mx-auto">
-                  Gain instant lifetime access to the interactive 3D WebGL viewer, detailed kinematics walkthroughs, CAD files, and recommended printing specs.
+                <p className="text-xs sm:text-sm text-gray-400 max-w-xl leading-relaxed">
+                  Interactive 3D WebGL viewers, kinematics, and build instructions below are <strong className="text-emerald-400">100% free to view</strong>. Unlock offline CAD STL & GLB files for 3D printing and editing.
                 </p>
               </div>
 
-              {/* Feature Bullet Points */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left max-w-lg mx-auto pt-2 text-xs sm:text-sm text-gray-300">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Interactive 3D WebGL Viewer & Live Orbit Controls</span>
+              <div className="flex flex-col items-center md:items-end gap-2 shrink-0">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-3xl font-black text-white">₹{project.price}</span>
+                  <span className="text-xs text-gray-400">One-time payment</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>{project.steps?.length || 0} Complete Step-by-Step Instructions</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Downloadable CAD STL & GLB 3D Files</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Technical Specs & 3D Printing Parameters</span>
-                </div>
-              </div>
-
-              {/* Pricing & CTA */}
-              <div className="pt-4 flex flex-col items-center justify-center gap-3">
-                <div className="flex items-baseline gap-2">
-                  <span className="text-4xl font-black text-white">₹{project.price}</span>
-                  <span className="text-xs text-gray-400 font-medium">One-time payment • Lifetime access</span>
-                </div>
-
                 <button
                   onClick={handleBuy}
                   disabled={purchasing}
-                  className="w-full sm:w-auto px-8 py-3.5 bg-blue-600 hover:bg-blue-500 text-white rounded-full font-bold text-sm shadow-lg hover:shadow-blue-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98 disabled:opacity-50"
+                  className="px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-full font-bold text-xs sm:text-sm shadow-lg hover:shadow-blue-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98 disabled:opacity-50"
                 >
                   {purchasing ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Initiating Secure Checkout...</span>
+                      <span>Opening Payment...</span>
                     </>
                   ) : (
                     <>
-                      <ShieldCheck className="w-4 h-4" />
-                      <span>Unlock Simulation Guide • ₹{project.price}</span>
+                      <Lock className="w-4 h-4" />
+                      <span>Unlock CAD Downloads • ₹{project.price}</span>
                     </>
                   )}
                 </button>
-
-                {!user && (
-                  <p className="text-xs text-gray-500">
-                    You will be prompted to sign in or create an account to secure your purchase.
-                  </p>
-                )}
               </div>
             </div>
           </section>
         )}
 
-        {/* 4. Supplies / Prerequisites Section (Unlocked) */}
-        {hasPurchased && project.supplies && project.supplies.length > 0 && (
+        {/* 4. Supplies / Prerequisites Section (Free to view) */}
+        {project.supplies && project.supplies.length > 0 && (
           <section className="pt-4">
             <div className="w-16 h-0.5 bg-gray-200 mx-auto mb-8"></div>
             
             <div className="bg-gray-50/80 rounded-2xl p-6 sm:p-8 border border-gray-200 space-y-4">
               <h2 className="text-lg sm:text-xl font-bold text-gray-900 tracking-tight text-center">
-                Supplies
+                Supplies & Tools
               </h2>
               
               <ul className="space-y-2 text-sm text-gray-700 max-w-xl mx-auto">
@@ -458,8 +429,8 @@ export default function SimulationProjectView({ project, allProjects = [] }: Sim
           </section>
         )}
 
-        {/* 5. Dynamic Step-by-Step Sections (Unlocked) */}
-        {hasPurchased && project.steps && project.steps.length > 0 && (
+        {/* 5. Dynamic Step-by-Step Sections (Free to view) */}
+        {project.steps && project.steps.length > 0 && (
           <div className="space-y-14 pt-4">
             {project.steps.map((step, index) => (
               <article key={step.id || index} className="space-y-6 scroll-mt-20">
@@ -503,14 +474,55 @@ export default function SimulationProjectView({ project, allProjects = [] }: Sim
                   </div>
                 )}
 
-                {/* Embedded 3D Viewer (If step has a 3D model attached) */}
+                {/* Embedded 3D Viewer (Free to inspect with Three.js orbit controls) */}
                 {step.model_url && (
-                  <div className="space-y-2 pt-2">
+                  <div className="space-y-3 pt-2">
                     <Interactive3DViewer 
                       modelUrl={step.model_url}
                       modelName={step.model_name || `step_${step.step_number || index + 1}_model.stl`}
                       fileFormat={step.model_format || undefined}
+                      isDownloadLocked={!hasPurchased && Number(project.price || 0) > 0}
+                      onDownload={!hasPurchased && Number(project.price || 0) > 0 ? handleBuy : undefined}
+                      downloadLabel={!hasPurchased && Number(project.price || 0) > 0 ? `Unlock Download (₹${project.price})` : undefined}
                     />
+
+                    {/* Step CAD Download Action Bar */}
+                    {!hasPurchased && Number(project.price || 0) > 0 ? (
+                      <div className="bg-blue-50/80 border border-blue-200/90 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shadow-xs">
+                        <div className="flex items-center gap-2.5 text-gray-700">
+                          <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                            <Lock className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <span className="font-bold text-gray-900 block">Download {step.model_name || 'CAD 3D Model'} (.stl)</span>
+                            <span className="text-gray-500">Free to inspect in 3D above. Unlock raw STL/GLB files for offline printing and modifying.</span>
+                          </div>
+                        </div>
+                        <button
+                          onClick={handleBuy}
+                          disabled={purchasing}
+                          className="w-full sm:w-auto px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs shrink-0 active:scale-98"
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                          <span>Unlock CAD File • ₹{project.price}</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shadow-xs">
+                        <div className="flex items-center gap-2 text-emerald-800">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                          <span className="font-semibold">CAD Download Access Active: {step.model_name || '3D STL file'} is ready to download.</span>
+                        </div>
+                        <a
+                          href={step.model_url}
+                          download={step.model_name || `step_${step.step_number || index + 1}_model.stl`}
+                          className="w-full sm:w-auto px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-xs shrink-0 cursor-pointer"
+                        >
+                          <Download className="w-4 h-4" />
+                          <span>Download {step.model_name || 'STL File'}</span>
+                        </a>
+                      </div>
+                    )}
                   </div>
                 )}
 
