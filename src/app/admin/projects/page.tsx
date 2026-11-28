@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Settings, Edit2, Trash2, Plus, X, Upload, CheckCircle2, Box, CircuitBoard, ImageIcon, FileBox, Video, Cpu, Code2, Film, BarChart3, Lightbulb, BookOpen, Terminal, Play, ExternalLink } from 'lucide-react';
+import { Settings, Edit2, Trash2, Plus, X, Upload, CheckCircle2, Box, CircuitBoard, ImageIcon, FileBox, Video, Cpu, Code2, Film, BarChart3, Lightbulb, BookOpen, Terminal, Play, ExternalLink, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import AdminHeaderLayout from '@/components/AdminHeaderLayout';
@@ -357,6 +357,35 @@ export default function AdminProjectsPage() {
       throw new Error(result.error || `Failed to delete ${type}`);
     }
     return result;
+  };
+
+  const [isSyncingModels, setIsSyncingModels] = useState(false);
+
+  const handleSyncSimulationModels = async () => {
+    setIsSyncingModels(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      if (!token) throw new Error("No auth token");
+
+      const res = await fetch('/api/admin/sync-simulation-models', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+
+      alert(`Sync Complete! ${data.syncedCount || 0} new model(s) synced from Simulations.`);
+      fetchModels();
+    } catch (err: any) {
+      alert(`Sync failed: ${err.message}`);
+    } finally {
+      setIsSyncingModels(false);
+    }
   };
 
   const handleDeleteSimulation = async (id: string) => {
@@ -846,52 +875,66 @@ export default function AdminProjectsPage() {
     >
       <div className="space-y-8">
 
-        {/* Sub-Tabs: Projects / 3D Models / Manuals */}
-        <div className="flex space-x-3 mb-6">
-          <button
-            onClick={() => setActiveTab('projects')}
-            className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors border flex items-center gap-2 ${
-              activeTab === 'projects'
-                ? 'bg-white text-black border-white'
-                : 'bg-white/5 text-gray-400 border-white/10 hover:bg-white/10 hover:text-white'
-            }`}
-          >
-            <CircuitBoard className="w-3.5 h-3.5" />
-            Projects ({projects.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('models')}
-            className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors border flex items-center gap-2 ${
-              activeTab === 'models'
-                ? 'bg-white text-black border-white'
-                : 'bg-white/5 text-gray-400 border-white/10 hover:bg-white/10 hover:text-white'
-            }`}
-          >
-            <Box className="w-3.5 h-3.5" />
-            3D Models ({models.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('manuals')}
-            className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors border flex items-center gap-2 ${
-              activeTab === 'manuals'
-                ? 'bg-white text-black border-white'
-                : 'bg-white/5 text-gray-400 border-white/10 hover:bg-white/10 hover:text-white'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            Manuals ({manualsList.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('simulations')}
-            className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors border flex items-center gap-2 ${
-              activeTab === 'simulations'
-                ? 'bg-white text-black border-white'
-                : 'bg-white/5 text-gray-400 border-white/10 hover:bg-white/10 hover:text-white'
-            }`}
-          >
-            <Play className="w-3.5 h-3.5" />
-            Simulations ({simulationsList.length})
-          </button>
+        {/* Sub-Tabs: Projects / 3D Models / Manuals / Simulations */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setActiveTab('projects')}
+              className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors border flex items-center gap-2 ${
+                activeTab === 'projects'
+                  ? 'bg-white text-black border-white'
+                  : 'bg-white/5 text-gray-400 border-white/10 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <CircuitBoard className="w-3.5 h-3.5" />
+              Projects ({projects.length})
+            </button>
+            <button
+              onClick={() => setActiveTab('models')}
+              className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors border flex items-center gap-2 ${
+                activeTab === 'models'
+                  ? 'bg-white text-black border-white'
+                  : 'bg-white/5 text-gray-400 border-white/10 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <Box className="w-3.5 h-3.5" />
+              3D Models ({models.length})
+            </button>
+            <button
+              onClick={() => setActiveTab('manuals')}
+              className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors border flex items-center gap-2 ${
+                activeTab === 'manuals'
+                  ? 'bg-white text-black border-white'
+                  : 'bg-white/5 text-gray-400 border-white/10 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              Manuals ({manualsList.length})
+            </button>
+            <button
+              onClick={() => setActiveTab('simulations')}
+              className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors border flex items-center gap-2 ${
+                activeTab === 'simulations'
+                  ? 'bg-white text-black border-white'
+                  : 'bg-white/5 text-gray-400 border-white/10 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <Play className="w-3.5 h-3.5" />
+              Simulations ({simulationsList.length})
+            </button>
+          </div>
+
+          {activeTab === 'models' && (
+            <button
+              onClick={handleSyncSimulationModels}
+              disabled={isSyncingModels}
+              className="px-3.5 py-2 text-xs font-semibold rounded-md bg-blue-600 hover:bg-blue-500 text-white flex items-center gap-2 transition-all shadow-sm cursor-pointer disabled:opacity-50"
+              title="Scan all simulations and import any attached 3D models into the 3D models store"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingModels ? 'animate-spin' : ''}`} />
+              <span>{isSyncingModels ? 'Syncing Models...' : 'Sync from Simulations'}</span>
+            </button>
+          )}
         </div>
 
         <div className="bg-[#0a0a0a] border border-white/10 rounded-xl overflow-hidden shadow-lg">
