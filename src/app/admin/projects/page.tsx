@@ -30,18 +30,14 @@ export default function AdminProjectsPage() {
   const [editingSimulation, setEditingSimulation] = useState<any>(null);
   const [editSimForm, setEditSimForm] = useState({
     title: '',
-    category: 'Gazebo & Gz Sim',
-    simulator: 'Gazebo Fortress',
-    ros_distro: 'ROS 2 Jazzy',
-    launch_command: '',
-    description: '',
-    long_description: '',
+    category: '3D Design',
+    author: '',
     price: '0',
-    video_url: '',
-    tag: '',
-    sensors: '',
-    features: ''
+    description: '',
+    supplies: '',
+    status: 'published'
   });
+  const [editSimSteps, setEditSimSteps] = useState<any[]>([]);
   const [isSimSubmitting, setIsSimSubmitting] = useState(false);
   
   // Edit Project Modal State
@@ -403,17 +399,21 @@ export default function AdminProjectsPage() {
     setEditingSimulation(sim);
     setEditSimForm({
       title: sim.title || '',
-      category: sim.category || 'Gazebo & Gz Sim',
-      simulator: sim.simulator || 'Gazebo Fortress',
-      ros_distro: sim.ros_distro || 'ROS 2 Jazzy',
-      launch_command: sim.launch_command || '',
+      category: sim.category || '3D Design',
+      author: sim.author || '',
+      price: (sim.price ?? 0).toString(),
       description: sim.description || '',
-      long_description: sim.long_description || '',
-      price: sim.price?.toString() || '0',
-      video_url: sim.video_url || '',
-      tag: sim.tag || '',
-      sensors: Array.isArray(sim.sensors) ? sim.sensors.join(', ') : '',
-      features: Array.isArray(sim.features) ? sim.features.join(', ') : ''
+      supplies: Array.isArray(sim.supplies) ? sim.supplies.join(', ') : (sim.supplies || ''),
+      status: sim.status || 'published'
+    });
+    setEditSimSteps(Array.isArray(sim.steps) ? JSON.parse(JSON.stringify(sim.steps)) : []);
+  };
+
+  const updateEditSimStep = (index: number, field: string, value: any) => {
+    setEditSimSteps(prev => {
+      const updated = [...prev];
+      updated[index] = { ...updated[index], [field]: value };
+      return updated;
     });
   };
 
@@ -422,31 +422,24 @@ export default function AdminProjectsPage() {
     if (!editingSimulation) return;
     setIsSimSubmitting(true);
     try {
-      const sensorsArray = editSimForm.sensors
+      const suppliesArray = editSimForm.supplies
         .split(',')
-        .map(s => s.trim())
-        .filter(s => s.length > 0);
+        .map((s: string) => s.trim())
+        .filter((s: string) => s.length > 0);
 
-      const featuresArray = editSimForm.features
-        .split(',')
-        .map(f => f.trim())
-        .filter(f => f.length > 0);
+      const newPrice = Math.max(0, parseFloat(editSimForm.price) || 0);
 
       const { error } = await supabase
         .from('simulations')
         .update({
-          title: editSimForm.title,
+          title: editSimForm.title.trim(),
           category: editSimForm.category,
-          simulator: editSimForm.simulator,
-          ros_distro: editSimForm.ros_distro,
-          launch_command: editSimForm.launch_command,
-          description: editSimForm.description,
-          long_description: editSimForm.long_description,
-          price: parseFloat(editSimForm.price) || 0,
-          video_url: editSimForm.video_url || null,
-          tag: editSimForm.tag || `${editSimForm.simulator} • ${editSimForm.ros_distro}`,
-          sensors: sensorsArray,
-          features: featuresArray,
+          author: editSimForm.author.trim() || 'Admin',
+          price: newPrice,
+          description: editSimForm.description.trim(),
+          supplies: suppliesArray,
+          steps: editSimSteps,
+          status: editSimForm.status,
           updated_at: new Date().toISOString()
         })
         .eq('id', editingSimulation.id);
@@ -1165,6 +1158,8 @@ export default function AdminProjectsPage() {
                       <th className="px-6 py-4 text-xs font-medium tracking-wider text-gray-400 uppercase">Simulation & CAD Guide</th>
                       <th className="px-6 py-4 text-xs font-medium tracking-wider text-gray-400 uppercase">Category & Author</th>
                       <th className="px-6 py-4 text-xs font-medium tracking-wider text-gray-400 uppercase">Steps & 3D Assets</th>
+                      <th className="px-6 py-4 text-xs font-medium tracking-wider text-gray-400 uppercase">Price</th>
+                      <th className="px-6 py-4 text-xs font-medium tracking-wider text-gray-400 uppercase">Status</th>
                       <th className="px-6 py-4 text-xs font-medium tracking-wider text-gray-400 uppercase">Created Date</th>
                       <th className="px-6 py-4 text-xs font-medium tracking-wider text-gray-400 uppercase text-right">Actions</th>
                     </tr>
@@ -1194,11 +1189,38 @@ export default function AdminProjectsPage() {
                             </span>
                           )}
                         </td>
+                        <td className="px-6 py-4">
+                          {sim.price && sim.price > 0 ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                              ₹{sim.price}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                              Free
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-mono capitalize ${
+                            sim.status === 'draft' 
+                              ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' 
+                              : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                          }`}>
+                            {sim.status || 'published'}
+                          </span>
+                        </td>
                         <td className="px-6 py-4 text-xs text-gray-400">
                           {new Date(sim.created_at).toLocaleDateString()}
                         </td>
                         <td className="px-6 py-4 text-right">
                           <div className="flex items-center justify-end space-x-2">
+                            <button
+                              onClick={() => openEditSimulationModal(sim)}
+                              className="p-2 text-gray-400 hover:text-white hover:bg-white/10 rounded transition-colors cursor-pointer"
+                              title="Edit Simulation & Price"
+                            >
+                              <Edit2 className="w-4 h-4 text-amber-400" />
+                            </button>
                             <Link
                               href={`/simulation/${sim.slug}`}
                               target="_blank"
@@ -2031,7 +2053,7 @@ export default function AdminProjectsPage() {
       {/* Edit Simulation Modal */}
       {editingSimulation && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-[#0a0a0a] border border-white/20 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl relative">
+          <div className="bg-[#0a0a0a] border border-white/20 rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto shadow-2xl relative">
             <button 
               onClick={() => setEditingSimulation(null)}
               className="absolute top-6 right-6 text-gray-400 hover:text-white transition-colors"
@@ -2040,15 +2062,16 @@ export default function AdminProjectsPage() {
             </button>
             
             <div className="p-8 border-b border-white/10">
-              <div className="flex items-center gap-2 text-blue-400 mb-1">
-                <Play className="w-4 h-4" />
-                <span className="text-xs font-mono uppercase tracking-wider">Simulation Project</span>
+              <div className="flex items-center gap-2 text-emerald-400 mb-1">
+                <Box className="w-4 h-4" />
+                <span className="text-xs font-mono uppercase tracking-wider">Simulation & 3D Project Guide</span>
               </div>
-              <h2 className="text-2xl font-semibold text-white">Edit Simulation</h2>
+              <h2 className="text-2xl font-semibold text-white">Edit Simulation & Pricing</h2>
               <p className="text-gray-400 text-sm mt-1">Make changes to {editingSimulation.title}</p>
             </div>
             
             <form onSubmit={handleEditSimulationSubmit} className="p-8 space-y-6">
+              {/* Title & Price */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
                   <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Simulation Title</label>
@@ -2061,149 +2084,143 @@ export default function AdminProjectsPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Price (INR, 0 = Free)</label>
-                  <input 
-                    type="number" 
-                    value={editSimForm.price}
-                    onChange={(e) => setEditSimForm({...editSimForm, price: e.target.value})}
-                    className="w-full bg-transparent border border-white/20 rounded-md px-4 py-3 text-white focus:outline-none focus:border-white transition-colors"
-                    required
-                  />
+                  <label className="text-xs font-medium text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                    Price (₹ INR, 0 = Free)
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-emerald-400 font-mono text-sm font-bold">₹</span>
+                    <input 
+                      type="number" 
+                      min="0"
+                      step="1"
+                      value={editSimForm.price}
+                      onChange={(e) => setEditSimForm({...editSimForm, price: e.target.value})}
+                      className="w-full bg-transparent border border-emerald-400/40 rounded-md pl-8 pr-4 py-3 text-white font-mono focus:outline-none focus:border-emerald-400 transition-colors"
+                      placeholder="0"
+                      required
+                    />
+                  </div>
+                  <p className="text-[11px] text-gray-500">Set to 0 for Free access, or amount in ₹ to require Razorpay payment.</p>
                 </div>
               </div>
 
+              {/* Category, Author, Status */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-2">
-                  <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Simulator</label>
+                  <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Category</label>
                   <select
-                    value={editSimForm.simulator}
-                    onChange={(e) => setEditSimForm({...editSimForm, simulator: e.target.value})}
+                    value={editSimForm.category}
+                    onChange={(e) => setEditSimForm({...editSimForm, category: e.target.value})}
                     className="w-full bg-[#121212] border border-white/20 rounded-md px-3 py-2.5 text-white text-xs focus:outline-none focus:border-white"
                   >
-                    <option value="Gazebo Fortress">Gazebo Fortress (Ignition)</option>
-                    <option value="Gazebo Harmonic">Gazebo Harmonic (Gz)</option>
-                    <option value="Gazebo Classic">Gazebo Classic 11</option>
-                    <option value="RViz2">RViz2 Visualization</option>
-                    <option value="Webots">Webots</option>
-                    <option value="PX4 / ArduPilot SITL">PX4 / ArduPilot SITL</option>
-                    <option value="Isaac Sim">NVIDIA Isaac Sim</option>
+                    <option value="3D Design">3D Design</option>
+                    <option value="Robotics & Automation">Robotics & Automation</option>
+                    <option value="ROS 2 & Simulation">ROS 2 & Simulation</option>
+                    <option value="Mechanical CAD">Mechanical CAD</option>
+                    <option value="Electronics & Embedded">Electronics & Embedded</option>
+                    <option value="Tutorial">Tutorial</option>
                   </select>
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">ROS Distro</label>
-                  <select
-                    value={editSimForm.ros_distro}
-                    onChange={(e) => setEditSimForm({...editSimForm, ros_distro: e.target.value})}
-                    className="w-full bg-[#121212] border border-white/20 rounded-md px-3 py-2.5 text-white text-xs focus:outline-none focus:border-white"
-                  >
-                    <option value="ROS 2 Jazzy">ROS 2 Jazzy Jalisco</option>
-                    <option value="ROS 2 Humble">ROS 2 Humble Hawksbill</option>
-                    <option value="ROS 2 Iron">ROS 2 Iron Irwini</option>
-                    <option value="ROS 2 Rolling">ROS 2 Rolling Ridley</option>
-                    <option value="ROS 1 Noetic">ROS 1 Noetic</option>
-                  </select>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Tag Badge</label>
+                  <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Author / Creator</label>
                   <input
                     type="text"
-                    value={editSimForm.tag}
-                    onChange={(e) => setEditSimForm({...editSimForm, tag: e.target.value})}
-                    placeholder="e.g. GAZEBO • ROS2"
+                    value={editSimForm.author}
+                    onChange={(e) => setEditSimForm({...editSimForm, author: e.target.value})}
+                    placeholder="e.g. samarthkatageri"
                     className="w-full bg-transparent border border-white/20 rounded-md px-3 py-2.5 text-white text-xs focus:outline-none focus:border-white"
                   />
                 </div>
-              </div>
 
-              {/* ROS 2 Launch Command */}
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
-                  <Terminal className="w-3.5 h-3.5 text-green-400" /> Primary ROS 2 Launch Command
-                </label>
-                <div className="bg-black/60 border border-white/10 rounded-lg p-2.5">
-                  <input
-                    type="text"
-                    value={editSimForm.launch_command}
-                    onChange={(e) => setEditSimForm({...editSimForm, launch_command: e.target.value})}
-                    className="w-full bg-transparent font-mono text-xs text-green-400 focus:outline-none"
-                    placeholder="ros2 launch my_pkg simulation.launch.py"
-                  />
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Status</label>
+                  <select
+                    value={editSimForm.status}
+                    onChange={(e) => setEditSimForm({...editSimForm, status: e.target.value})}
+                    className="w-full bg-[#121212] border border-white/20 rounded-md px-3 py-2.5 text-white text-xs focus:outline-none focus:border-white"
+                  >
+                    <option value="published">Published</option>
+                    <option value="draft">Draft</option>
+                  </select>
                 </div>
               </div>
 
-              {/* Short Card Description */}
+              {/* Description */}
               <div className="space-y-2">
-                <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Short Description (Card view)</label>
+                <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Summary Description</label>
                 <textarea 
                   value={editSimForm.description}
                   onChange={(e) => setEditSimForm({...editSimForm, description: e.target.value})}
-                  rows={2}
+                  rows={3}
                   className="w-full bg-transparent border border-white/20 rounded-md px-3 py-2 text-white focus:outline-none focus:border-white transition-colors text-xs"
-                  placeholder="Summary shown on cards..."
+                  placeholder="Overview of this simulation guide..."
                 />
               </div>
 
-              {/* Long Overview Description */}
+              {/* Supplies */}
               <div className="space-y-2">
-                <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Detailed Description (Workbench view)</label>
-                <textarea 
-                  value={editSimForm.long_description}
-                  onChange={(e) => setEditSimForm({...editSimForm, long_description: e.target.value})}
-                  rows={4}
-                  className="w-full bg-transparent border border-white/20 rounded-md px-3 py-2 text-white focus:outline-none focus:border-white transition-colors text-xs"
-                  placeholder="Deep technical breakdown of worlds, models, plugins..."
-                />
-              </div>
-
-              {/* Sensors & Features */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Sensors (Comma separated)</label>
-                  <input
-                    type="text"
-                    value={editSimForm.sensors}
-                    onChange={(e) => setEditSimForm({...editSimForm, sensors: e.target.value})}
-                    placeholder="2D LiDAR, RGB-D Camera, IMU, Odometry"
-                    className="w-full bg-transparent border border-white/20 rounded-md px-3 py-2.5 text-white text-xs focus:outline-none focus:border-white"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Key Features (Comma separated)</label>
-                  <input
-                    type="text"
-                    value={editSimForm.features}
-                    onChange={(e) => setEditSimForm({...editSimForm, features: e.target.value})}
-                    placeholder="Nav2 navigation, SLAM mapping, ros2_control"
-                    className="w-full bg-transparent border border-white/20 rounded-md px-3 py-2.5 text-white text-xs focus:outline-none focus:border-white"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Video URL (Optional YouTube or hosted MP4)</label>
+                <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Supplies & Software (Comma separated)</label>
                 <input
                   type="text"
-                  value={editSimForm.video_url}
-                  onChange={(e) => setEditSimForm({...editSimForm, video_url: e.target.value})}
-                  placeholder="https://youtu.be/... or Supabase video URL"
+                  value={editSimForm.supplies}
+                  onChange={(e) => setEditSimForm({...editSimForm, supplies: e.target.value})}
+                  placeholder="e.g. Autodesk Fusion 360, 3D Printer, PLA / PETG filament"
                   className="w-full bg-transparent border border-white/20 rounded-md px-3 py-2.5 text-white text-xs focus:outline-none focus:border-white"
                 />
               </div>
+
+              {/* Step Details */}
+              {editSimSteps.length > 0 && (
+                <div className="space-y-4 pt-4 border-t border-white/10">
+                  <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                    Sequenced Steps ({editSimSteps.length})
+                  </h3>
+                  <div className="space-y-4">
+                    {editSimSteps.map((step, idx) => (
+                      <div key={idx} className="bg-white/5 border border-white/10 rounded-xl p-4 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-white uppercase tracking-wider">
+                            Step #{idx + 1}
+                          </span>
+                          {step.model_url && (
+                            <span className="text-[10px] font-mono text-emerald-400 bg-emerald-400/10 border border-emerald-400/20 px-2 py-0.5 rounded">
+                              3D Model: {step.model_name || 'Attached'} ({step.model_format || 'STL'})
+                            </span>
+                          )}
+                        </div>
+                        <input
+                          type="text"
+                          value={step.title || ''}
+                          onChange={(e) => updateEditSimStep(idx, 'title', e.target.value)}
+                          placeholder={`Step ${idx + 1} Title`}
+                          className="w-full bg-black/40 border border-white/15 rounded-md px-3 py-2 text-white text-xs focus:outline-none focus:border-white"
+                        />
+                        <textarea
+                          value={step.description || ''}
+                          onChange={(e) => updateEditSimStep(idx, 'description', e.target.value)}
+                          placeholder="Step instructions or notes..."
+                          rows={2}
+                          className="w-full bg-black/40 border border-white/15 rounded-md px-3 py-2 text-white text-xs focus:outline-none focus:border-white"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="flex justify-end space-x-3 pt-4 border-t border-white/10">
                 <button 
                   type="button"
                   onClick={() => setEditingSimulation(null)}
-                  className="px-4 py-2 bg-transparent text-white hover:bg-white/5 rounded-md text-sm transition-colors"
+                  className="px-4 py-2 bg-transparent text-white hover:bg-white/5 rounded-md text-sm transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button 
                   type="submit"
                   disabled={isSimSubmitting}
-                  className="px-6 py-2 bg-white text-black hover:bg-gray-200 disabled:opacity-50 rounded-md text-sm font-semibold transition-colors flex items-center gap-2"
+                  className="px-6 py-2 bg-white text-black hover:bg-gray-200 disabled:opacity-50 rounded-md text-sm font-semibold transition-colors flex items-center gap-2 cursor-pointer"
                 >
                   {isSimSubmitting ? 'Saving Changes...' : 'Save Simulation Changes'}
                 </button>
