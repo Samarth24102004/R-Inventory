@@ -429,9 +429,20 @@ export default function AdminProjectsPage() {
 
       const newPrice = Math.max(0, parseFloat(editSimForm.price) || 0);
 
-      const { error } = await supabase
-        .from('simulations')
-        .update({
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      if (!token) {
+        throw new Error("You must be logged in as admin to edit simulations.");
+      }
+
+      const res = await fetch('/api/admin/update-simulation', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          id: editingSimulation.id,
           title: editSimForm.title.trim(),
           category: editSimForm.category,
           author: editSimForm.author.trim() || 'Admin',
@@ -439,14 +450,19 @@ export default function AdminProjectsPage() {
           description: editSimForm.description.trim(),
           supplies: suppliesArray,
           steps: editSimSteps,
-          status: editSimForm.status,
-          updated_at: new Date().toISOString()
+          status: editSimForm.status
         })
-        .eq('id', editingSimulation.id);
+      });
 
-      if (error) throw new Error(error.message);
+      const result = await res.json();
+      if (!res.ok || result.error) {
+        throw new Error(result.error || "Failed to update simulation");
+      }
 
       alert("Simulation updated successfully!");
+      if (result.simulation) {
+        setSimulationsList(prev => prev.map(s => s.id === editingSimulation.id ? { ...s, ...result.simulation } : s));
+      }
       setEditingSimulation(null);
       fetchSimulations();
     } catch (err: any) {
