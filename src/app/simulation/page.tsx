@@ -847,7 +847,7 @@ function SimulationHubContent() {
             </div>
 
             {/* 3D Canvas Body (Responsive auto-fill) */}
-            <div className="relative flex-1 min-h-[280px] sm:min-h-[380px] max-h-[58vh] w-full bg-[#f3f4f6] overflow-hidden">
+            <div className="relative flex-1 min-h-[260px] h-[52vh] w-full bg-[#f3f4f6] overflow-hidden">
               <Interactive3DViewer
                 modelUrl={active3DPreview.viewUrl}
                 modelName={`${active3DPreview.model.title}.stl`}

@@ -548,7 +548,7 @@ export default function Interactive3DViewer({
       {/* 3D Canvas */}
       <canvas 
         ref={canvasRef} 
-        className="w-full h-full cursor-grab active:cursor-grabbing block" 
+        className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing block" 
         style={{ width: '100%', height: '100%', display: 'block' }}
       />
 
@@ -575,7 +575,7 @@ export default function Interactive3DViewer({
       )}
 
       {/* Bottom Floating Control Bar (Instructables / Fusion 360 Style) */}
-      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 bg-[#1f2937]/90 backdrop-blur-md px-3 py-1.5 rounded-full shadow-lg border border-gray-700/50">
+      <div className="absolute bottom-5 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 bg-[#1f2937]/95 backdrop-blur-md px-3.5 py-1.5 rounded-full shadow-2xl border border-gray-700/60 pointer-events-auto">
         {/* Reset Camera */}
         <button
           onClick={resetCamera}
