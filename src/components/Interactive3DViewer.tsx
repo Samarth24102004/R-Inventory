@@ -16,7 +16,9 @@ import {
   Box, 
   AlertCircle,
   X,
-  Lock
+  Lock,
+  ZoomIn,
+  ZoomOut
 } from 'lucide-react';
 
 interface Interactive3DViewerProps {
@@ -156,8 +158,8 @@ export default function Interactive3DViewer({
     scene.background = new THREE.Color('#f3f4f6');
     sceneRef.current = scene;
 
-    // 2. Camera setup
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+    // 2. Camera setup with deep clipping range for CAD models
+    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 50000);
     cameraRef.current = camera;
 
     // 3. Renderer setup
@@ -180,12 +182,13 @@ export default function Interactive3DViewer({
       return;
     }
 
-    // 4. OrbitControls
+    // 4. OrbitControls with smooth zoom and generous zoom range
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
-    controls.maxDistance = 500;
-    controls.minDistance = 0.5;
+    controls.maxDistance = 50000;
+    controls.minDistance = 0.05;
+    controls.zoomSpeed = 1.2;
     controlsRef.current = controls;
 
     // 5. Lighting
@@ -246,6 +249,15 @@ export default function Interactive3DViewer({
       camera.position.set(distance * 0.8, distance * 0.9, distance * 1.1);
       camera.lookAt(0, size.y / 2, 0);
       controls.target.set(0, size.y / 2, 0);
+
+      // Deep camera clipping and dynamic zoom limits to enable extensive zoom out
+      camera.far = Math.max(50000, maxDim * 100);
+      camera.near = Math.min(0.1, maxDim * 0.001);
+      camera.updateProjectionMatrix();
+
+      controls.maxDistance = Math.max(30000, maxDim * 60);
+      controls.minDistance = Math.max(0.05, maxDim * 0.01);
+      controls.update();
 
       initialCamPosRef.current = camera.position.clone();
       initialTargetRef.current = controls.target.clone();
@@ -407,6 +419,24 @@ export default function Interactive3DViewer({
     }
   };
 
+  // Zoom In / Zoom Out controls (smooth step zoom)
+  const handleZoom = (delta: number) => {
+    const camera = cameraRef.current;
+    const controls = controlsRef.current;
+    if (!camera || !controls) return;
+
+    // delta > 0 zooms in (closer to target), delta < 0 zooms out (further away)
+    const factor = delta > 0 ? 0.75 : 1.35;
+    const offset = camera.position.clone().sub(controls.target);
+    offset.multiplyScalar(factor);
+
+    const newDist = offset.length();
+    if (newDist >= controls.minDistance && newDist <= controls.maxDistance) {
+      camera.position.copy(controls.target).add(offset);
+      controls.update();
+    }
+  };
+
   // Toggle Fullscreen
   const toggleFullscreen = () => {
     if (!containerRef.current) return;
@@ -553,6 +583,24 @@ export default function Interactive3DViewer({
           title="Reset Camera View"
         >
           <RotateCcw className="w-4 h-4" />
+        </button>
+
+        {/* Zoom In */}
+        <button
+          onClick={() => handleZoom(1)}
+          className="p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-full transition-colors cursor-pointer"
+          title="Zoom In (+)"
+        >
+          <ZoomIn className="w-4 h-4" />
+        </button>
+
+        {/* Zoom Out */}
+        <button
+          onClick={() => handleZoom(-1)}
+          className="p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-full transition-colors cursor-pointer"
+          title="Zoom Out (-)"
+        >
+          <ZoomOut className="w-4 h-4" />
         </button>
 
         {/* Wireframe Toggle */}
