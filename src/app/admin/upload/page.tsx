@@ -33,11 +33,14 @@ export default function AdminUploadPage() {
     modelFile: File | null;
     modelFormat: 'stl' | 'glb' | 'gltf';
     notes: SimStepNote[];
+    addTo3DModels?: boolean;
+    modelPrice?: string;
   }
 
   const [simTitle, setSimTitle] = useState('');
   const [simCategory, setSimCategory] = useState('3D Design');
   const [simAuthor, setSimAuthor] = useState('samarthkatageri2004');
+  const [simPrice, setSimPrice] = useState('0');
   const [simDescription, setSimDescription] = useState('');
   const [simHeroImageFile, setSimHeroImageFile] = useState<File | null>(null);
   const [simSupplies, setSimSupplies] = useState<string[]>(['']);
@@ -663,7 +666,8 @@ export default function AdminUploadPage() {
         // Upload 3D model if attached (.stl, .glb, .gltf)
         let stepModelUrl: string | null = null;
         if (step.modelFile) {
-          const fileName = `sim_model_${Date.now()}_${step.modelFile.name.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
+          const cleanName = step.modelFile.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+          const fileName = `sim_model_${Date.now()}_${cleanName}`;
           const { error: modelErr } = await supabase.storage.from('project_code').upload(fileName, step.modelFile);
           if (!modelErr) {
             const { data: urlData } = supabase.storage.from('project_code').getPublicUrl(fileName);
@@ -673,6 +677,37 @@ export default function AdminUploadPage() {
             if (!fallbackErr) {
               const { data: urlData } = supabase.storage.from('project_previews').getPublicUrl(fileName);
               stepModelUrl = urlData.publicUrl;
+            }
+          }
+
+          // Also automatically add model to 3D Models section (stl_models)
+          if (step.addTo3DModels !== false) {
+            try {
+              const stlStoragePath = `${Date.now()}_${cleanName}`;
+              // Upload to stl_files bucket for 3D store downloads
+              await supabase.storage.from('stl_files').upload(stlStoragePath, step.modelFile);
+
+              const modelTitle = step.title.trim() 
+                ? `${simTitle.trim()} - ${step.title.trim()}` 
+                : `${simTitle.trim()} - ${step.modelFile.name}`;
+
+              const modelDesc = step.description.trim() 
+                ? step.description.trim() 
+                : `Interactive 3D model from simulation guide: ${simTitle.trim()}`;
+
+              const modelPreview = stepImageUrls[0] || finalHeroImageUrl || '';
+
+              await supabase.from('stl_models').insert([
+                {
+                  title: modelTitle,
+                  description: modelDesc,
+                  price: Math.max(0, parseInt(step.modelPrice || '0', 10)),
+                  image_url: modelPreview,
+                  stl_file_path: stlStoragePath,
+                }
+              ]);
+            } catch (stlErr) {
+              console.warn("Could not auto-insert into stl_models:", stlErr);
             }
           }
         }
@@ -690,6 +725,8 @@ export default function AdminUploadPage() {
         });
       }
 
+      const finalPrice = Math.max(0, parseFloat(simPrice) || 0);
+
       const { error } = await supabase.from('simulations').insert([
         {
           title: simTitle.trim(),
@@ -697,6 +734,7 @@ export default function AdminUploadPage() {
           category: simCategory,
           author: simAuthor.trim() || 'samarthkatageri2004',
           description: simDescription.trim(),
+          price: finalPrice,
           hero_image: finalHeroImageUrl,
           supplies: simSupplies.filter(s => s.trim().length > 0),
           steps: processedSteps,
@@ -712,6 +750,7 @@ export default function AdminUploadPage() {
 
       alert("Success! Simulation & 3D Project Guide published.");
       setSimTitle('');
+      setSimPrice('0');
       setSimDescription('');
       setSimHeroImageFile(null);
       setSimSupplies(['']);
@@ -1508,7 +1547,7 @@ export default function AdminUploadPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="space-y-2">
                   <label className="text-xs font-medium text-gray-400 uppercase tracking-wider">Author Name</label>
                   <input 
@@ -1517,6 +1556,21 @@ export default function AdminUploadPage() {
                     onChange={(e) => setSimAuthor(e.target.value)}
                     className="w-full bg-black/50 border border-white/20 rounded-md px-4 py-3 text-white focus:outline-none focus:border-white text-sm font-mono"
                     placeholder="e.g. samarthkatageri2004"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-gray-400 uppercase tracking-wider flex items-center justify-between">
+                    <span>Access Price (₹ INR)</span>
+                    <span className="text-[10px] text-emerald-400 font-normal">0 = Free public access</span>
+                  </label>
+                  <input 
+                    type="number" 
+                    min="0"
+                    value={simPrice}
+                    onChange={(e) => setSimPrice(e.target.value)}
+                    className="w-full bg-black/50 border border-white/20 rounded-md px-4 py-3 text-white focus:outline-none focus:border-white text-sm font-mono"
+                    placeholder="0 for Free, or ₹ amount (e.g. 299)"
                   />
                 </div>
 
@@ -1752,6 +1806,39 @@ export default function AdminUploadPage() {
                             </>
                           )}
                         </label>
+
+                        {/* 3D Section Auto-Sync Config */}
+                        {step.modelFile && (
+                          <div className="mt-2 p-2.5 bg-blue-500/10 border border-blue-500/20 rounded-md flex flex-wrap items-center justify-between gap-3 text-xs">
+                            <label className="flex items-center gap-2 cursor-pointer text-gray-300 hover:text-white">
+                              <input 
+                                type="checkbox"
+                                checked={step.addTo3DModels !== false}
+                                onChange={(e) => updateSimStep(step.id, 'addTo3DModels', e.target.checked)}
+                                className="rounded accent-blue-500 cursor-pointer w-3.5 h-3.5"
+                              />
+                              <span className="text-[11px] font-semibold text-emerald-400">
+                                ✓ Also list this in 3D Models Store
+                              </span>
+                            </label>
+                            {step.addTo3DModels !== false && (
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[11px] text-gray-400">3D Store Price:</span>
+                                <div className="flex items-center gap-1">
+                                  <span className="text-xs text-gray-400">₹</span>
+                                  <input 
+                                    type="number"
+                                    min="0"
+                                    value={step.modelPrice || '0'}
+                                    onChange={(e) => updateSimStep(step.id, 'modelPrice', e.target.value)}
+                                    placeholder="0"
+                                    className="w-16 bg-black border border-white/20 rounded px-2 py-1 text-white text-xs font-mono"
+                                  />
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
 

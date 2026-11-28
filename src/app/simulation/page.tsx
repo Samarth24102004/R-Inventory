@@ -185,6 +185,17 @@ export default function SimulationPage() {
                   <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-xs px-2.5 py-1 rounded-md text-[10px] font-bold text-gray-800 tracking-wider uppercase border border-gray-200">
                     {sim.category || '3D Design'}
                   </span>
+
+                  {/* Price Tag */}
+                  {Number(sim.price || 0) > 0 ? (
+                    <span className="absolute top-3 right-3 bg-emerald-600 text-white px-2.5 py-1 rounded-md text-xs font-bold shadow-sm flex items-center gap-0.5">
+                      <span>₹{sim.price}</span>
+                    </span>
+                  ) : (
+                    <span className="absolute top-3 right-3 bg-gray-900/80 backdrop-blur-xs text-white px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">
+                      Free
+                    </span>
+                  )}
                 </Link>
 
                 {/* Content */}
@@ -201,22 +212,33 @@ export default function SimulationPage() {
                     </p>
                   </div>
 
-                  {/* Metadata & Step Count */}
+                  {/* Metadata, Step Count & Price */}
                   <div className="pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-400">
                     <span className="font-medium text-gray-600">
                       By {sim.author || 'Admin'}
                     </span>
-                    <span className="bg-blue-50 text-blue-700 font-semibold px-2 py-0.5 rounded text-[11px]">
-                      {sim.steps?.length || 0} Steps
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {Number(sim.price || 0) > 0 && (
+                        <span className="font-bold text-emerald-600 text-xs">
+                          ₹{sim.price}
+                        </span>
+                      )}
+                      <span className="bg-blue-50 text-blue-700 font-semibold px-2 py-0.5 rounded text-[11px]">
+                        {sim.steps?.length || 0} Steps
+                      </span>
+                    </div>
                   </div>
 
                   {/* View Button */}
                   <Link
                     href={`/simulation/${sim.slug}`}
-                    className="w-full py-2.5 bg-gray-900 hover:bg-gray-800 text-white rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 active:scale-98"
+                    className={`w-full py-2.5 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 active:scale-98 ${
+                      Number(sim.price || 0) > 0 
+                        ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs' 
+                        : 'bg-gray-900 hover:bg-gray-800 text-white'
+                    }`}
                   >
-                    <span>View Project Guide</span>
+                    <span>{Number(sim.price || 0) > 0 ? `Unlock Guide • ₹${sim.price}` : 'View Free Guide'}</span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>

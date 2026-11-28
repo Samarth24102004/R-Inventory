@@ -112,6 +112,18 @@ export async function POST(req: Request) {
     }
 
     if (type === 'simulation') {
+      // 1. Delete associated purchases first to satisfy foreign key constraint
+      const { error: purchaseDeleteError } = await supabaseAdmin
+        .from('purchases')
+        .delete()
+        .eq('simulation_id', id);
+
+      if (purchaseDeleteError) {
+        console.error('Error removing associated simulation purchases:', purchaseDeleteError);
+        // Non-fatal if simulation_id column is not yet present
+      }
+
+      // 2. Delete the simulation
       const { error: simDeleteError } = await supabaseAdmin
         .from('simulations')
         .delete()

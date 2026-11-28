@@ -68,10 +68,10 @@ export default function ProfilePage() {
 
       setProfile(profileData);
 
-      // 3. Fetch Purchases with related Project & STL Model data
+      // 3. Fetch Purchases with related Project, STL Model & Simulation data
       const { data: purchaseData } = await supabase
         .from('purchases')
-        .select('*, projects(*), stl_models(*)')
+        .select('*, projects(*), stl_models(*), simulations(*)')
         .eq('user_id', currentUser.id)
         .order('created_at', { ascending: false });
 
@@ -185,12 +185,14 @@ export default function ProfilePage() {
                 {purchases.map((purchase: any, index: number) => {
                   const proj = purchase.projects;
                   const stl = purchase.stl_models;
+                  const sim = purchase.simulations;
 
-                  const itemTitle = proj?.title || stl?.title || (purchase.project_id ? 'Premium Project' : '3D Model');
-                  const itemDesc = proj?.short_description || stl?.short_description || 'Lifetime access unlocked.';
+                  const itemTitle = proj?.title || stl?.title || sim?.title || (purchase.project_id ? 'Premium Project' : purchase.simulation_id ? 'Simulation Guide' : '3D Model');
+                  const itemDesc = proj?.short_description || stl?.short_description || sim?.description || 'Lifetime access unlocked.';
                   const purchaseDate = purchase.created_at ? new Date(purchase.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '';
-                  const pricePaid = purchase.amount || proj?.price || stl?.price || 0;
+                  const pricePaid = purchase.amount || proj?.price || stl?.price || sim?.price || 0;
                   const projectSlug = proj?.slug;
+                  const simSlug = sim?.slug;
                   const githubLink = proj?.github_link;
                   const stlModelId = purchase.model_id;
 
@@ -224,6 +226,14 @@ export default function ProfilePage() {
                               className="px-3 py-2 bg-[#687EFF]/10 hover:bg-[#687EFF]/20 text-[#687EFF] rounded-lg text-xs font-semibold transition-colors"
                             >
                               View Project
+                            </Link>
+                          )}
+                          {simSlug && (
+                            <Link 
+                              href={`/simulation/${simSlug}`}
+                              className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition-colors shadow-xs"
+                            >
+                              View Simulation
                             </Link>
                           )}
                           {githubLink ? (

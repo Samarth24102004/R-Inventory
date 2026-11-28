@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { 
@@ -17,8 +17,14 @@ import {
   ArrowLeft,
   ChevronRight,
   Search,
-  Sparkles
+  Sparkles,
+  Lock,
+  ShieldCheck,
+  CheckCircle2,
+  Loader2
 } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import AuthModal from '@/components/AuthModal';
 import Interactive3DViewer from '@/components/Interactive3DViewer';
 
 export interface SimulationStepNote {
@@ -45,6 +51,7 @@ export interface SimulationProject {
   category: string;
   author: string;
   description: string;
+  price?: number;
   hero_image: string;
   supplies: string[];
   steps: SimulationStep[];
@@ -64,6 +71,138 @@ export default function SimulationProjectView({ project, allProjects = [] }: Sim
   const [hasLiked, setHasLiked] = useState(false);
   const [hasFavorited, setHasFavorited] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+
+  // Authentication & Monetization State
+  const [user, setUser] = useState<any>(null);
+  const [hasPurchased, setHasPurchased] = useState<boolean>(Number(project.price || 0) <= 0);
+  const [purchasing, setPurchasing] = useState<boolean>(false);
+  const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    // 1. Load Razorpay script dynamically
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    document.body.appendChild(script);
+
+    // 2. Check access permissions
+    const checkAccess = async () => {
+      const isFree = Number(project.price || 0) <= 0;
+      if (isFree) {
+        setHasPurchased(true);
+        return;
+      }
+
+      const { data: { user: currentUser } } = await supabase.auth.getUser();
+      setUser(currentUser);
+
+      if (currentUser) {
+        // Author or admin has automatic access
+        if (currentUser.email === 'sahilchavanajara327@gmail.com' || currentUser.email === 'samarthkatageri2004@gmail.com') {
+          setHasPurchased(true);
+          return;
+        }
+
+        const { data: purchaseData } = await supabase
+          .from('purchases')
+          .select('id')
+          .eq('user_id', currentUser.id)
+          .eq('simulation_id', project.id)
+          .maybeSingle();
+
+        if (purchaseData) {
+          setHasPurchased(true);
+        }
+      }
+    };
+
+    checkAccess();
+
+    return () => {
+      if (document.body.contains(script)) {
+        document.body.removeChild(script);
+      }
+    };
+  }, [project.id, project.price]);
+
+  const handleBuy = async () => {
+    if (!user) {
+      setAuthModalOpen(true);
+      return;
+    }
+
+    if (Number(project.price || 0) <= 0) {
+      setHasPurchased(true);
+      return;
+    }
+
+    setPurchasing(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      if (!token) {
+        setAuthModalOpen(true);
+        return;
+      }
+
+      // 1. Create Razorpay order
+      const res = await fetch('/api/razorpay/create-order-simulation', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ simulationId: project.id })
+      });
+
+      const orderData = await res.json();
+      if (orderData.error) throw new Error(orderData.error);
+
+      // 2. Open Razorpay Checkout modal
+      const options = {
+        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+        amount: orderData.amount,
+        currency: orderData.currency,
+        name: "RoS Inventory",
+        description: `Lifetime access to ${project.title}`,
+        order_id: orderData.orderId,
+        handler: async function (response: any) {
+          // 3. Verify Payment
+          const verifyRes = await fetch('/api/razorpay/verify-simulation', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_signature: response.razorpay_signature,
+              simulationId: project.id
+            })
+          });
+
+          const verifyData = await verifyRes.json();
+          if (verifyData.success) {
+            setHasPurchased(true);
+            alert("Payment Successful! You now have full lifetime access to this simulation.");
+          } else {
+            alert(`Payment Verification Failed: ${verifyData.error || 'Unknown error'}`);
+          }
+        },
+        prefill: { email: user?.email },
+        theme: { color: "#2563eb" }
+      };
+
+      const rzp = new (window as any).Razorpay(options);
+      rzp.open();
+    } catch (err: any) {
+      console.error(err);
+      alert(err.message || "Failed to initiate payment");
+    } finally {
+      setPurchasing(false);
+    }
+  };
 
   const handleLike = () => {
     if (!hasLiked) {
@@ -204,6 +343,19 @@ export default function SimulationProjectView({ project, allProjects = [] }: Sim
           </div>
         )}
 
+        {/* Unlocked Access Banner */}
+        {Number(project.price || 0) > 0 && hasPurchased && (
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-5 py-3 rounded-2xl text-xs font-semibold flex items-center justify-between shadow-xs">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              <span>You have unlocked full lifetime access to this simulation guide and interactive 3D files.</span>
+            </div>
+            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+              Unlocked
+            </span>
+          </div>
+        )}
+
         {/* 3. Project Overview / Introduction */}
         {project.description && (
           <div className="prose prose-gray max-w-none text-gray-700 text-sm sm:text-base leading-relaxed space-y-4">
@@ -215,8 +367,82 @@ export default function SimulationProjectView({ project, allProjects = [] }: Sim
           </div>
         )}
 
-        {/* 4. Supplies / Prerequisites Section */}
-        {project.supplies && project.supplies.length > 0 && (
+        {/* Premium Paywall Card (Shown when simulation is paid and user has not purchased yet) */}
+        {!hasPurchased && (
+          <section className="my-10 rounded-3xl bg-linear-to-b from-gray-900 to-gray-950 text-white p-8 sm:p-12 border border-gray-800 shadow-2xl relative overflow-hidden">
+            <div className="absolute top-0 right-0 -mt-12 -mr-12 w-96 h-96 bg-blue-600/15 rounded-full blur-3xl pointer-events-none"></div>
+            <div className="max-w-2xl mx-auto text-center space-y-6 relative z-10">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-semibold uppercase tracking-wider">
+                <Lock className="w-3.5 h-3.5" />
+                <span>Premium Engineering Simulation</span>
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                  Unlock Full Simulation & 3D Interactive Model
+                </h3>
+                <p className="text-sm text-gray-400 leading-relaxed max-w-lg mx-auto">
+                  Gain instant lifetime access to the interactive 3D WebGL viewer, detailed kinematics walkthroughs, CAD files, and recommended printing specs.
+                </p>
+              </div>
+
+              {/* Feature Bullet Points */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left max-w-lg mx-auto pt-2 text-xs sm:text-sm text-gray-300">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Interactive 3D WebGL Viewer & Live Orbit Controls</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>{project.steps?.length || 0} Complete Step-by-Step Instructions</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Downloadable CAD STL & GLB 3D Files</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Technical Specs & 3D Printing Parameters</span>
+                </div>
+              </div>
+
+              {/* Pricing & CTA */}
+              <div className="pt-4 flex flex-col items-center justify-center gap-3">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-4xl font-black text-white">₹{project.price}</span>
+                  <span className="text-xs text-gray-400 font-medium">One-time payment • Lifetime access</span>
+                </div>
+
+                <button
+                  onClick={handleBuy}
+                  disabled={purchasing}
+                  className="w-full sm:w-auto px-8 py-3.5 bg-blue-600 hover:bg-blue-500 text-white rounded-full font-bold text-sm shadow-lg hover:shadow-blue-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98 disabled:opacity-50"
+                >
+                  {purchasing ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Initiating Secure Checkout...</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="w-4 h-4" />
+                      <span>Unlock Simulation Guide • ₹{project.price}</span>
+                    </>
+                  )}
+                </button>
+
+                {!user && (
+                  <p className="text-xs text-gray-500">
+                    You will be prompted to sign in or create an account to secure your purchase.
+                  </p>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* 4. Supplies / Prerequisites Section (Unlocked) */}
+        {hasPurchased && project.supplies && project.supplies.length > 0 && (
           <section className="pt-4">
             <div className="w-16 h-0.5 bg-gray-200 mx-auto mb-8"></div>
             
@@ -237,8 +463,8 @@ export default function SimulationProjectView({ project, allProjects = [] }: Sim
           </section>
         )}
 
-        {/* 5. Dynamic Step-by-Step Sections */}
-        {project.steps && project.steps.length > 0 && (
+        {/* 5. Dynamic Step-by-Step Sections (Unlocked) */}
+        {hasPurchased && project.steps && project.steps.length > 0 && (
           <div className="space-y-14 pt-4">
             {project.steps.map((step, index) => (
               <article key={step.id || index} className="space-y-6 scroll-mt-20">
@@ -348,6 +574,17 @@ export default function SimulationProjectView({ project, allProjects = [] }: Sim
         </section>
 
       </div>
+
+      {/* Auth Modal for Unauthenticated Purchases */}
+      <AuthModal 
+        isOpen={authModalOpen} 
+        onClose={() => setAuthModalOpen(false)} 
+        onSuccess={() => {
+          setAuthModalOpen(false);
+          // Re-trigger buy after login
+          setTimeout(handleBuy, 400);
+        }} 
+      />
     </div>
   );
 }
