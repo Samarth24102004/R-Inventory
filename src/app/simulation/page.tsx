@@ -847,12 +847,12 @@ function SimulationHubContent() {
             </div>
 
             {/* 3D Canvas Body (Responsive auto-fill) */}
-            <div className="relative flex-1 min-h-[260px] h-[52vh] w-full bg-[#f3f4f6] overflow-hidden">
+            <div className="relative flex-1 w-full bg-[#f3f4f6] overflow-hidden" style={{ minHeight: '350px', height: '52vh' }}>
               <Interactive3DViewer
                 modelUrl={active3DPreview.viewUrl}
                 modelName={`${active3DPreview.model.title}.stl`}
                 fileFormat="stl"
-                className="!h-full w-full rounded-none border-0"
+                className="h-full w-full rounded-none border-0"
                 isDownloadLocked={
                   Number(active3DPreview.model.price || 0) > 0 &&
                   !purchasedModelIds.includes(active3DPreview.model.id)

@@ -150,8 +150,8 @@ export default function Interactive3DViewer({
 
     const container = containerRef.current;
     const canvas = canvasRef.current;
-    const width = container.clientWidth || 600;
-    const height = container.clientHeight || 400;
+    const width = Math.max(container.clientWidth || 0, 300);
+    const height = Math.max(container.clientHeight || 0, 200);
 
     // 1. Scene setup
     const scene = new THREE.Scene();
@@ -479,8 +479,9 @@ export default function Interactive3DViewer({
     <div 
       ref={containerRef}
       className={`relative w-full rounded-2xl overflow-hidden bg-[#e5e7eb] border border-gray-300 shadow-sm flex flex-col ${
-        isFullscreen ? 'fixed inset-0 z-50 rounded-none h-screen w-screen !m-0' : (className.includes('h-') ? '' : 'h-[440px] sm:h-[500px]')
+        isFullscreen ? 'fixed inset-0 z-50 rounded-none h-screen w-screen !m-0' : (className.includes('h-full') ? 'h-full min-h-[300px]' : 'h-[440px] sm:h-[500px]')
       } ${className}`}
+      style={className.includes('h-full') ? { height: '100%', minHeight: '300px' } : undefined}
     >
       {/* Top Bar: Model Name & Dimensions */}
       <div className="absolute top-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
@@ -548,7 +549,7 @@ export default function Interactive3DViewer({
       {/* 3D Canvas */}
       <canvas 
         ref={canvasRef} 
-        className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing block" 
+        className="w-full h-full cursor-grab active:cursor-grabbing block" 
         style={{ width: '100%', height: '100%', display: 'block' }}
       />
 
