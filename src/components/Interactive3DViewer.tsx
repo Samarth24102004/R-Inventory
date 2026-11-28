@@ -479,7 +479,7 @@ export default function Interactive3DViewer({
     <div 
       ref={containerRef}
       className={`relative w-full rounded-2xl overflow-hidden bg-[#e5e7eb] border border-gray-300 shadow-sm flex flex-col ${
-        isFullscreen ? 'fixed inset-0 z-50 rounded-none h-screen w-screen !m-0' : 'h-[440px] sm:h-[500px]'
+        isFullscreen ? 'fixed inset-0 z-50 rounded-none h-screen w-screen !m-0' : (className.includes('h-') ? '' : 'h-[440px] sm:h-[500px]')
       } ${className}`}
     >
       {/* Top Bar: Model Name & Dimensions */}

@@ -819,19 +819,19 @@ function SimulationHubContent() {
 
       {/* 3D Model Free Preview Modal */}
       {active3DPreview && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 sm:p-6 animate-in fade-in">
-          <div className="bg-white rounded-3xl w-full max-w-4xl max-h-[90vh] overflow-hidden shadow-2xl border border-gray-200 flex flex-col relative">
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-6 animate-in fade-in overflow-y-auto">
+          <div className="bg-white rounded-2xl sm:rounded-3xl w-full max-w-4xl max-h-[85vh] sm:max-h-[88vh] shadow-2xl border border-gray-200 flex flex-col relative overflow-hidden my-auto">
             {/* Modal Header */}
-            <div className="p-4 px-6 border-b border-gray-100 flex items-center justify-between bg-white shrink-0">
+            <div className="p-3.5 sm:p-4 px-5 sm:px-6 border-b border-gray-100 flex items-center justify-between bg-white shrink-0">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                  <Box className="w-5 h-5" />
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                  <Box className="w-4 h-4 sm:w-5 sm:h-5" />
                 </div>
-                <div>
-                  <h3 className="text-base font-bold text-gray-900 truncate max-w-md">
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold text-gray-900 truncate max-w-xs sm:max-w-md">
                     {active3DPreview.model.title}
                   </h3>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-[11px] sm:text-xs text-gray-500 truncate">
                     Interactive Three.js 3D Inspection • Free to View
                   </p>
                 </div>
@@ -839,19 +839,20 @@ function SimulationHubContent() {
 
               <button
                 onClick={() => setActive3DPreview(null)}
-                className="p-2 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+                className="p-1.5 sm:p-2 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer shrink-0"
                 title="Close 3D Viewer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* 3D Canvas Body */}
-            <div className="h-[480px] sm:h-[540px] w-full bg-[#f3f4f6] relative">
+            {/* 3D Canvas Body (Responsive auto-fill) */}
+            <div className="relative flex-1 min-h-[280px] sm:min-h-[380px] max-h-[58vh] w-full bg-[#f3f4f6] overflow-hidden">
               <Interactive3DViewer
                 modelUrl={active3DPreview.viewUrl}
                 modelName={`${active3DPreview.model.title}.stl`}
                 fileFormat="stl"
+                className="!h-full w-full rounded-none border-0"
                 isDownloadLocked={
                   Number(active3DPreview.model.price || 0) > 0 &&
                   !purchasedModelIds.includes(active3DPreview.model.id)
@@ -874,18 +875,18 @@ function SimulationHubContent() {
               />
             </div>
 
-            {/* Modal Footer / Info Bar */}
-            <div className="p-4 px-6 bg-gray-50 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-              <span className="text-gray-500">
-                Rotate with left click, pan with right click, zoom with scroll wheel.
+            {/* Modal Footer / Info Bar (Always fully visible, shrink-0) */}
+            <div className="p-3 sm:p-3.5 px-5 sm:px-6 bg-gray-50 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shrink-0">
+              <span className="text-gray-500 text-[11px] sm:text-xs text-center sm:text-left">
+                Rotate with left click, pan with right click, zoom with scroll wheel or buttons.
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
                 {(Number(active3DPreview.model.price || 0) > 0 &&
                   !purchasedModelIds.includes(active3DPreview.model.id)) ? (
                   <button
                     onClick={() => handleBuySTL(active3DPreview.model)}
                     disabled={purchasingModelId === active3DPreview.model.id}
-                    className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                    className="w-full sm:w-auto px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-98"
                   >
                     <ShoppingCart className="w-4 h-4" />
                     <span>Unlock Raw STL • ₹{active3DPreview.model.price}</span>
@@ -894,7 +895,7 @@ function SimulationHubContent() {
                   <button
                     onClick={() => handleDownloadSTL(active3DPreview.model)}
                     disabled={downloadingModelId === active3DPreview.model.id}
-                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                    className="w-full sm:w-auto px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-98"
                   >
                     <Download className="w-4 h-4" />
                     <span>Download STL File</span>
