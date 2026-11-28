@@ -77,6 +77,7 @@ export default function SimulationProjectView({ project, allProjects = [] }: Sim
   const [hasPurchased, setHasPurchased] = useState<boolean>(Number(project.price || 0) <= 0);
   const [purchasing, setPurchasing] = useState<boolean>(false);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
+  const [paymentSuccessData, setPaymentSuccessData] = useState<{ paymentId: string } | null>(null);
 
   useEffect(() => {
     // 1. Load Razorpay script dynamically
@@ -97,12 +98,6 @@ export default function SimulationProjectView({ project, allProjects = [] }: Sim
       setUser(currentUser);
 
       if (currentUser) {
-        // Author or admin has automatic access
-        if (currentUser.email === 'sahilchavanajara327@gmail.com' || currentUser.email === 'samarthkatageri2004@gmail.com') {
-          setHasPurchased(true);
-          return;
-        }
-
         const { data: purchaseData } = await supabase
           .from('purchases')
           .select('id')
@@ -185,7 +180,7 @@ export default function SimulationProjectView({ project, allProjects = [] }: Sim
           const verifyData = await verifyRes.json();
           if (verifyData.success) {
             setHasPurchased(true);
-            alert("Payment Successful! You now have full lifetime access to this simulation.");
+            setPaymentSuccessData({ paymentId: response.razorpay_payment_id });
           } else {
             alert(`Payment Verification Failed: ${verifyData.error || 'Unknown error'}`);
           }
@@ -574,6 +569,52 @@ export default function SimulationProjectView({ project, allProjects = [] }: Sim
         </section>
 
       </div>
+
+      {/* Payment Confirmation Modal */}
+      {paymentSuccessData && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl text-center space-y-6 border border-gray-100 animate-in fade-in zoom-in-95">
+            <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-sm">
+              <CheckCircle2 className="w-10 h-10" />
+            </div>
+            <div className="space-y-2">
+              <span className="inline-block text-[11px] font-mono font-bold tracking-wider uppercase text-emerald-600 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+                Payment Confirmed
+              </span>
+              <h3 className="text-2xl font-black text-gray-900">Access Unlocked!</h3>
+              <p className="text-sm text-gray-600">
+                You now have full lifetime access to <strong className="text-gray-900">{project.title}</strong> and all 3D CAD models.
+              </p>
+            </div>
+
+            <div className="bg-gray-50 border border-gray-200 rounded-2xl p-4 text-xs text-gray-600 space-y-2 text-left font-mono">
+              <div className="flex justify-between">
+                <span className="text-gray-400">Transaction ID:</span>
+                <span className="font-semibold text-gray-800 truncate max-w-[180px]">{paymentSuccessData.paymentId}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-400">Amount Paid:</span>
+                <span className="font-bold text-emerald-600">₹{project.price}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-400">Access Status:</span>
+                <span className="text-blue-600 font-semibold">Lifetime Active</span>
+              </div>
+            </div>
+
+            <button
+              onClick={() => {
+                setPaymentSuccessData(null);
+                setHasPurchased(true);
+              }}
+              className="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span>Explore 3D Model & Guide Now</span>
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Auth Modal for Unauthenticated Purchases */}
       <AuthModal 

@@ -2,8 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import SimulationProjectView, { SimulationProject } from '@/components/SimulationProjectView';
+import AuthModal from '@/components/AuthModal';
 import { 
   Play, 
   Search, 
@@ -15,17 +17,58 @@ import {
   Heart, 
   Clock, 
   ChevronRight,
-  Filter
+  Filter,
+  Lock,
+  CheckCircle2,
+  ShieldCheck
 } from 'lucide-react';
 import Footer from '@/components/Footer';
 
 export default function SimulationPage() {
+  const router = useRouter();
   const [simulations, setSimulations] = useState<SimulationProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
 
+  // Authentication & Payment State
+  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [purchasedSimulationIds, setPurchasedSimulationIds] = useState<string[]>([]);
+  const [purchasingSimId, setPurchasingSimId] = useState<string | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
+  const [pendingSim, setPendingSim] = useState<SimulationProject | null>(null);
+  const [paymentConfirmation, setPaymentConfirmation] = useState<{
+    simulation: SimulationProject;
+    paymentId: string;
+  } | null>(null);
+
   useEffect(() => {
+    // 1. Load Razorpay script dynamically
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    document.body.appendChild(script);
+
+    // 2. Fetch User & Purchases
+    const checkUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      setCurrentUser(user);
+
+      if (user) {
+        const { data: purchases } = await supabase
+          .from('purchases')
+          .select('simulation_id')
+          .eq('user_id', user.id);
+
+        if (purchases) {
+          setPurchasedSimulationIds(purchases.map(p => p.simulation_id).filter(Boolean));
+        }
+      }
+    };
+
+    checkUser();
+
+    // 3. Fetch Simulations
     const fetchSimulations = async () => {
       setLoading(true);
       try {
@@ -47,7 +90,102 @@ export default function SimulationPage() {
     };
 
     fetchSimulations();
+
+    return () => {
+      if (document.body.contains(script)) {
+        document.body.removeChild(script);
+      }
+    };
   }, []);
+
+  const handleUnlockSimulation = async (sim: SimulationProject) => {
+    if (!currentUser) {
+      setPendingSim(sim);
+      setAuthModalOpen(true);
+      return;
+    }
+
+    const price = Number(sim.price || 0);
+    if (price <= 0 || purchasedSimulationIds.includes(sim.id)) {
+      router.push(`/simulation/${sim.slug}`);
+      return;
+    }
+
+    setPurchasingSimId(sim.id);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      if (!token) {
+        setPendingSim(sim);
+        setAuthModalOpen(true);
+        return;
+      }
+
+      // 1. Create order
+      const res = await fetch('/api/razorpay/create-order-simulation', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ simulationId: sim.id })
+      });
+
+      const orderData = await res.json();
+      if (orderData.error) throw new Error(orderData.error);
+
+      // 2. Open Razorpay Checkout modal
+      const options = {
+        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+        amount: orderData.amount,
+        currency: orderData.currency,
+        name: "RoS Inventory",
+        description: `Lifetime access to ${sim.title}`,
+        order_id: orderData.orderId,
+        handler: async function (response: any) {
+          try {
+            // 3. Verify Payment
+            const verifyRes = await fetch('/api/razorpay/verify-simulation', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+              },
+              body: JSON.stringify({
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_signature: response.razorpay_signature,
+                simulationId: sim.id
+              })
+            });
+
+            const verifyData = await verifyRes.json();
+            if (verifyData.success) {
+              setPurchasedSimulationIds(prev => [...prev, sim.id]);
+              setPaymentConfirmation({
+                simulation: sim,
+                paymentId: response.razorpay_payment_id
+              });
+            } else {
+              alert(`Payment verification failed: ${verifyData.error || 'Please contact support.'}`);
+            }
+          } catch (vErr: any) {
+            alert(`Verification error: ${vErr.message}`);
+          }
+        },
+        prefill: { email: currentUser?.email },
+        theme: { color: "#2563eb" }
+      };
+
+      const rzp = new (window as any).Razorpay(options);
+      rzp.open();
+    } catch (err: any) {
+      console.error("Razorpay error:", err);
+      alert(err.message || "Failed to initiate payment gateway");
+    } finally {
+      setPurchasingSimId(null);
+    }
+  };
 
   // Categories
   const categories = ['All', ...Array.from(new Set(simulations.map(s => s.category).filter(Boolean)))];
@@ -229,24 +367,112 @@ export default function SimulationPage() {
                     </div>
                   </div>
 
-                  {/* View Button */}
-                  <Link
-                    href={`/simulation/${sim.slug}`}
-                    className={`w-full py-2.5 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 active:scale-98 ${
-                      Number(sim.price || 0) > 0 
-                        ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs' 
-                        : 'bg-gray-900 hover:bg-gray-800 text-white'
-                    }`}
-                  >
-                    <span>{Number(sim.price || 0) > 0 ? `Unlock Guide • ₹${sim.price}` : 'View Free Guide'}</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </Link>
+                  {/* Action Button */}
+                  {Number(sim.price || 0) <= 0 || purchasedSimulationIds.includes(sim.id) ? (
+                    <Link
+                      href={`/simulation/${sim.slug}`}
+                      className="w-full py-2.5 rounded-xl text-xs font-semibold bg-gray-900 hover:bg-gray-800 text-white transition-colors flex items-center justify-center gap-1.5 active:scale-98"
+                    >
+                      <span>{purchasedSimulationIds.includes(sim.id) ? '✓ Unlocked • View Guide' : 'View Free Guide'}</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </Link>
+                  ) : (
+                    <div className="space-y-1.5 w-full">
+                      <button
+                        onClick={() => handleUnlockSimulation(sim)}
+                        disabled={purchasingSimId === sim.id}
+                        className="w-full py-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition-all shadow-md hover:shadow-blue-500/25 flex items-center justify-center gap-2 cursor-pointer active:scale-98 disabled:opacity-50"
+                      >
+                        {purchasingSimId === sim.id ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>Opening Payment...</span>
+                          </>
+                        ) : (
+                          <>
+                            <ShieldCheck className="w-4 h-4" />
+                            <span>Unlock Guide • ₹{sim.price}</span>
+                          </>
+                        )}
+                      </button>
+                      <Link
+                        href={`/simulation/${sim.slug}`}
+                        className="block text-center text-[11px] font-medium text-gray-500 hover:text-blue-600 transition-colors"
+                      >
+                        Preview details & 3D info →
+                      </Link>
+                    </div>
+                  )}
                 </div>
               </article>
             ))}
           </div>
         )}
       </div>
+
+      {/* Payment Confirmation Modal */}
+      {paymentConfirmation && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl text-center space-y-6 border border-gray-100 animate-in fade-in zoom-in-95">
+            <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-sm">
+              <CheckCircle2 className="w-10 h-10" />
+            </div>
+            <div className="space-y-2">
+              <span className="inline-block text-[11px] font-mono font-bold tracking-wider uppercase text-emerald-600 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+                Payment Confirmed
+              </span>
+              <h3 className="text-2xl font-black text-gray-900">Access Unlocked!</h3>
+              <p className="text-sm text-gray-600">
+                You now have full lifetime access to <strong className="text-gray-900">{paymentConfirmation.simulation.title}</strong> and all 3D models.
+              </p>
+            </div>
+
+            <div className="bg-gray-50 border border-gray-200 rounded-2xl p-4 text-xs text-gray-600 space-y-2 text-left font-mono">
+              <div className="flex justify-between">
+                <span className="text-gray-400">Transaction ID:</span>
+                <span className="font-semibold text-gray-800 truncate max-w-[180px]">{paymentConfirmation.paymentId}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-400">Amount Paid:</span>
+                <span className="font-bold text-emerald-600">₹{paymentConfirmation.simulation.price}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-400">Access Status:</span>
+                <span className="text-blue-600 font-semibold">Lifetime Active</span>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Link
+                href={`/simulation/${paymentConfirmation.simulation.slug}`}
+                onClick={() => setPaymentConfirmation(null)}
+                className="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>Open Simulation Guide & 3D Viewer</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              <button
+                onClick={() => setPaymentConfirmation(null)}
+                className="w-full py-2.5 text-xs text-gray-400 hover:text-gray-700 transition-colors cursor-pointer"
+              >
+                Close & Continue Browsing
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Auth Modal for Unauthenticated Users */}
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onSuccess={() => {
+          setAuthModalOpen(false);
+          if (pendingSim) {
+            setTimeout(() => handleUnlockSimulation(pendingSim), 400);
+          }
+        }}
+      />
 
       <Footer />
     </div>
