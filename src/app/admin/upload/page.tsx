@@ -679,37 +679,6 @@ export default function AdminUploadPage() {
               stepModelUrl = urlData.publicUrl;
             }
           }
-
-          // Also automatically add model to 3D Models section (stl_models)
-          if (step.addTo3DModels !== false) {
-            try {
-              const stlStoragePath = `${Date.now()}_${cleanName}`;
-              // Upload to stl_files bucket for 3D store downloads
-              await supabase.storage.from('stl_files').upload(stlStoragePath, step.modelFile);
-
-              const modelTitle = step.title.trim() 
-                ? `${simTitle.trim()} - ${step.title.trim()}` 
-                : `${simTitle.trim()} - ${step.modelFile.name}`;
-
-              const modelDesc = step.description.trim() 
-                ? step.description.trim() 
-                : `Interactive 3D model from simulation guide: ${simTitle.trim()}`;
-
-              const modelPreview = stepImageUrls[0] || finalHeroImageUrl || '';
-
-              await supabase.from('stl_models').insert([
-                {
-                  title: modelTitle,
-                  description: modelDesc,
-                  price: Math.max(0, parseInt(step.modelPrice || '0', 10)),
-                  image_url: modelPreview,
-                  stl_file_path: stlStoragePath,
-                }
-              ]);
-            } catch (stlErr) {
-              console.warn("Could not auto-insert into stl_models:", stlErr);
-            }
-          }
         }
 
         processedSteps.push({
@@ -1807,38 +1776,6 @@ export default function AdminUploadPage() {
                           )}
                         </label>
 
-                        {/* 3D Section Auto-Sync Config */}
-                        {step.modelFile && (
-                          <div className="mt-2 p-2.5 bg-blue-500/10 border border-blue-500/20 rounded-md flex flex-wrap items-center justify-between gap-3 text-xs">
-                            <label className="flex items-center gap-2 cursor-pointer text-gray-300 hover:text-white">
-                              <input 
-                                type="checkbox"
-                                checked={step.addTo3DModels !== false}
-                                onChange={(e) => updateSimStep(step.id, 'addTo3DModels', e.target.checked)}
-                                className="rounded accent-blue-500 cursor-pointer w-3.5 h-3.5"
-                              />
-                              <span className="text-[11px] font-semibold text-emerald-400">
-                                ✓ Also list this in 3D Models Store
-                              </span>
-                            </label>
-                            {step.addTo3DModels !== false && (
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-[11px] text-gray-400">3D Store Price:</span>
-                                <div className="flex items-center gap-1">
-                                  <span className="text-xs text-gray-400">₹</span>
-                                  <input 
-                                    type="number"
-                                    min="0"
-                                    value={step.modelPrice || '0'}
-                                    onChange={(e) => updateSimStep(step.id, 'modelPrice', e.target.value)}
-                                    placeholder="0"
-                                    className="w-16 bg-black border border-white/20 rounded px-2 py-1 text-white text-xs font-mono"
-                                  />
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        )}
                       </div>
                     </div>
 

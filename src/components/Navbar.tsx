@@ -34,8 +34,7 @@ export default function Navbar() {
   const navLinks = [
     { name: 'Home', href: '/' },
     { name: 'Projects', href: '/projects' },
-    { name: '3D Models', href: '/3d-models' },
-    { name: 'Simulation', href: '/simulation' },
+    { name: '3D & Simulation', href: '/simulation' },
     { name: 'Manuals', href: '/manuals' },
     { name: 'Contact Me', href: '/?contact=true' },
   ];
@@ -45,8 +44,7 @@ export default function Navbar() {
     if (isContact) return false;
     if (link.name === 'Home') return pathname === '/' && hash !== '#projects';
     if (link.name === 'Projects') return pathname === '/projects' || (pathname === '/' && hash === '#projects');
-    if (link.name === '3D Models') return pathname === '/3d-models';
-    if (link.name === 'Simulation') return pathname === '/simulation' || pathname?.startsWith('/simulation/');
+    if (link.name === '3D & Simulation') return pathname === '/simulation' || pathname?.startsWith('/simulation/') || pathname === '/3d-models';
     if (link.name === 'Manuals') return pathname === '/manuals' || pathname?.startsWith('/manuals/');
     return pathname === link.href;
   };
