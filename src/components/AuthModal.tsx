@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase } from '@/lib/supabase';
-import { X, Lock } from 'lucide-react';
+import { X, Lock, ArrowLeft } from 'lucide-react';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -11,6 +12,7 @@ interface AuthModalProps {
 }
 
 export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
+  const [mounted, setMounted] = useState(false);
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -19,7 +21,37 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
   const [isAwaitingOtp, setIsAwaitingOtp] = useState(false);
   const [otp, setOtp] = useState('');
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
+  if (!isOpen || !mounted) return null;
+
+  const handleClose = () => {
+    setError(null);
+    setIsAwaitingOtp(false);
+    setOtp('');
+    onClose();
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,37 +117,60 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-100 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center px-4">
-      <div className="w-full max-w-md bg-[#0a0a0a] border border-white/20 rounded-xl p-8 relative shadow-lg">
-        {/* Back Navigation Button */}
-        {(!isLogin || isAwaitingOtp) && (
-          <button 
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto overscroll-contain"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={isAwaitingOtp ? 'Verify Email' : (isLogin ? 'Log In' : 'Sign Up')}
+    >
+      <div className="w-full max-w-md bg-[#0a0a0a] border border-white/20 rounded-2xl p-6 sm:p-8 relative shadow-2xl my-auto max-h-[calc(100dvh-2rem)] overflow-y-auto">
+        {/* Top Action Bar: Back & Close (always reachable on mobile) */}
+        <div className="flex items-center justify-between gap-2 mb-4 -mt-1">
+          {(!isLogin || isAwaitingOtp) ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (isAwaitingOtp) {
+                  setIsAwaitingOtp(false);
+                  setError(null);
+                } else {
+                  setIsLogin(true);
+                  setError(null);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 -ml-2 rounded-lg text-xs sm:text-sm font-medium text-gray-300 hover:text-white hover:bg-white/10 active:bg-white/15 transition-colors cursor-pointer"
+              title="Go back"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleClose}
+              className="inline-flex items-center gap-1.5 px-3 py-2 -ml-2 rounded-lg text-xs sm:text-sm font-medium text-gray-400 hover:text-white hover:bg-white/10 active:bg-white/15 transition-colors cursor-pointer"
+              title="Cancel and go back"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Cancel</span>
+            </button>
+          )}
+
+          <button
             type="button"
-            onClick={() => {
-              if (isAwaitingOtp) {
-                setIsAwaitingOtp(false);
-              } else {
-                setIsLogin(true);
-                setError(null);
-              }
-            }} 
-            className="absolute top-6 left-6 flex items-center gap-1.5 text-xs text-gray-400 hover:text-white transition-colors cursor-pointer"
-            title="Go back"
+            onClick={handleClose}
+            className="p-2 -mr-2 rounded-full border border-white/10 hover:border-white/25 bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white transition-colors cursor-pointer"
+            aria-label="Close modal"
           >
-            <span className="text-base">&larr;</span> Back
+            <X className="w-5 h-5" />
           </button>
-        )}
+        </div>
 
-        <button 
-          onClick={onClose} 
-          className="absolute top-6 right-6 p-2 rounded-full border border-transparent hover:border-white/20 text-gray-400 hover:text-white transition-colors cursor-pointer"
-          aria-label="Close modal"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <div className="flex flex-col items-center mb-8">
+        <div className="flex flex-col items-center mb-6 sm:mb-8">
           <div className="p-4 border border-white/20 rounded-full text-white mb-4">
             <Lock className="w-6 h-6" strokeWidth={1.5} />
           </div>
@@ -238,7 +293,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
             <div className="mt-8 text-center">
               <button 
                 onClick={() => { setIsLogin(!isLogin); setError(null); }}
-                className="text-sm text-gray-400 hover:text-white transition-colors underline underline-offset-4"
+                className="text-sm text-gray-400 hover:text-white transition-colors underline underline-offset-4 cursor-pointer"
               >
                 {isLogin ? "Don't have an account? Sign up" : 'Already have an account? Log in'}
               </button>
@@ -246,6 +301,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

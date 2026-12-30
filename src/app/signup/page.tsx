@@ -159,7 +159,7 @@ function SignUpFormContent() {
   return (
     <div className="w-full max-w-md mx-auto">
       {/* Top Navigation Row: Back Buttons */}
-      <div className="flex items-center justify-between mb-6 gap-3">
+      <div className="flex flex-wrap items-center justify-between mb-6 gap-2.5">
         <button
           type="button"
           onClick={() => {
@@ -168,20 +168,21 @@ function SignUpFormContent() {
             } else if (window.history.length > 1) {
               router.back();
             } else {
-              router.push('/login');
+              router.push('/');
             }
           }}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/80 hover:bg-white text-[#0B2447] text-xs sm:text-sm font-semibold border border-[#687EFF]/20 hover:border-[#687EFF] shadow-xs transition-all duration-200 active:scale-95 cursor-pointer"
+          className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 rounded-xl bg-white/80 hover:bg-white text-[#0B2447] text-xs sm:text-sm font-semibold border border-[#687EFF]/20 hover:border-[#687EFF] shadow-xs transition-all duration-200 active:scale-95 cursor-pointer shrink-0"
         >
           <ArrowLeft className="w-4 h-4 text-[#687EFF]" />
-          <span>{isAwaitingOtp ? "Back to registration" : "Back to previous page"}</span>
+          <span>{isAwaitingOtp ? "Back" : "Back / Cancel"}</span>
         </button>
 
         <Link
           href={`/login${redirectUrl !== '/' ? `?redirect=${encodeURIComponent(redirectUrl)}` : ''}`}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-[#0B2447]/80 hover:text-[#0B2447] hover:bg-white/80 transition-colors"
+          className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-[#0B2447]/80 hover:text-[#0B2447] hover:bg-white/80 transition-colors shrink-0"
         >
-          <span>Already have an account?</span>
+          <span className="hidden sm:inline">Already have an account?</span>
+          <span className="sm:hidden">Have an account?</span>
           <span className="font-bold text-[#687EFF]">Log In</span>
         </Link>
       </div>

@@ -64,7 +64,7 @@ function LoginFormContent() {
   return (
     <div className="w-full max-w-md mx-auto">
       {/* Top Navigation Back Button */}
-      <div className="mb-6">
+      <div className="mb-6 flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => {
@@ -74,10 +74,10 @@ function LoginFormContent() {
               router.push('/');
             }
           }}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/80 hover:bg-white text-[#0B2447] text-xs sm:text-sm font-semibold border border-[#687EFF]/20 hover:border-[#687EFF] shadow-xs transition-all duration-200 active:scale-95 cursor-pointer"
+          className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 rounded-xl bg-white/80 hover:bg-white text-[#0B2447] text-xs sm:text-sm font-semibold border border-[#687EFF]/20 hover:border-[#687EFF] shadow-xs transition-all duration-200 active:scale-95 cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4 text-[#687EFF]" />
-          <span>Back to previous page</span>
+          <span>Back / Cancel</span>
         </button>
       </div>
 
